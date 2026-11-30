@@ -109,17 +109,24 @@ def effective_items(pack: RulePack) -> list[RulePackItem]:
 
 
 # ----------------------------------------------------------------------------- evaluation
+
 def clean_data(raw: dict) -> dict:
-    """Keep only known label fields, as stripped text."""
+    """Keep known label fields and preserve structured nutrition data."""
     data = {}
+
     for key in ev.DATA_FIELDS:
         value = raw.get(key)
-        data[key] = '' if value is None else str(value).strip()
+
+        if key == 'nutrition_information':
+            data[key] = value if isinstance(value, dict) else {}
+        else:
+            data[key] = '' if value is None else str(value).strip()
+
     return data
 
 
 @transaction.atomic
-def evaluate(data: dict, pack: RulePack, user=None, reference: str = '', reference_date: date | None = None) -> ComplianceResult:
+def evaluate(data: dict, pack: RulePack, user=None, reference: str = '', reference_date: date | None = None, inspection = None) -> ComplianceResult:
     """Evaluate verified label data against `pack` and store result, per-rule evaluations and violations.
 
     Callers must only pass *inspector-verified* data (FDS rule: AI has no final authority).
@@ -155,6 +162,7 @@ def evaluate(data: dict, pack: RulePack, user=None, reference: str = '', referen
         pack=pack,
         pack_name=pack.name,
         pack_version=pack.version,
+        inspection=inspection,
         reference=reference,
         reference_date=reference_date,
         data_snapshot=data,

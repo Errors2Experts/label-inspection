@@ -14,6 +14,7 @@ router.register(
 
 urlpatterns = [
     path("", include(router.urls)),
+    # Just for testing
     path("test-ocr/", test_ocr, name="test-ocr"),
     path("test-ai/", test_ai_extraction, name="test-ai-extraction",),
 ]

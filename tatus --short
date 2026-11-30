@@ -1,0 +1,25 @@
+ accounts/navigation.py                   |   4 [32m+[m[31m-[m
+ accounts/views.py                        |   8 [32m+[m
+ compliance/engine/evaluator.py           |  44 [32m++[m
+ compliance/fssai_rules.py                |   5 [32m+[m[31m-[m
+ compliance/models.py                     |  36 [32m+[m[31m-[m
+ compliance/serializers.py                |  23 [32m+[m[31m-[m
+ compliance/services.py                   |  14 [32m+[m[31m-[m
+ compliance/views.py                      |  95 [32m++++[m
+ config/settings.py                       |  30 [32m+[m[31m-[m
+ config/urls.py                           |  16 [32m+[m[31m-[m
+ history/views.py                         |  12 [32m+[m[31m-[m
+ inspections/admin.py                     |  24 [32m+[m
+ inspections/ai_service.py                | 460 [32m++++++++++++++++++[m[31m-[m
+ inspections/models.py                    |  63 [32m++[m[31m-[m
+ inspections/serializers.py               |  17 [32m+[m[31m-[m
+ inspections/urls.py                      |   1 [32m+[m
+ inspections/views.py                     | 221 [32m+++++++[m[31m--[m
+ static/inspections/css/inspection.css    |  64 [32m+++[m
+ static/inspections/js/inspection.js      | 740 [32m++++++++++++++++++++++++++++++[m[31m-[m
+ static/products/js/catalogue.js          |  32 [32m+[m[31m-[m
+ templates/history/history.html           |   4 [32m+[m[31m-[m
+ templates/history/inspection_detail.html | 303 [32m++++++++++[m[31m---[m
+ templates/inspections/inspection.html    |  15 [32m+[m
+ templates/products/product_list.html     |   2 [32m+[m[31m-[m
+ 24 files changed, 2050 insertions(+), 183 deletions(-)

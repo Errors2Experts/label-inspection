@@ -84,12 +84,17 @@ class VerifiedDataSerializer(serializers.ModelSerializer):
             'inspection',
             'product_name',
             'brand',
+            "product_category",
+            "veg_non_veg",
             'mrp',
             'net_quantity',
             'manufacturing_date',
             'best_before',
             'expiry_date',
+            'barcode',
+            'barcode_type',
             'ingredients',
+            'nutrition_information',
             'fssai_license',
             'manufacturer',
             'packer',
@@ -106,13 +111,13 @@ class VerifiedDataSerializer(serializers.ModelSerializer):
             'verified_at',
             'is_verified',
         ]
-    def validate_mrp(self, value):
+    # def validate_mrp(self, value):
 
-        if value is not None and value < 0:
-            raise serializers.ValidationError(
-                'MRP cannot be negative.'
-            )
-        return value
+    #     if value is not None and value < 0:
+    #         raise serializers.ValidationError(
+    #             'MRP cannot be negative.'
+    #         )
+    #     return value
 
 # ========================= INSPECTOR VERIFICATION SERIALIZER =========================
 class InspectorVerificationSerializer(serializers.Serializer):

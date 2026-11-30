@@ -2,12 +2,11 @@ from django.shortcuts import render, get_object_or_404
 from django.db.models import Q
 from inspections.models import Inspection
 
-# Create your views here.
 
 def history_evidence(request):
     data = (
         Inspection.objects
-        .select_related("product", "inspector")
+        .select_related("product", "inspector", "verified_data")
         .order_by("-created_at")
     )
 
@@ -20,9 +19,13 @@ def history_evidence(request):
             Q(inspection_number__icontains=q)
             | Q(product__name__icontains=q)
             | Q(product__barcode__icontains=q)
-        )
+            | Q(verified_data__product_name__icontains=q)
+            | Q(verified_data__barcode__icontains=q)
+        ).distinct()
+
     if status:
         data = data.filter(status=status)
+
     if date:
         data = data.filter(created_at__date=date)
 
@@ -39,6 +42,7 @@ def inspection_detail(request, pk):
         .prefetch_related("images"),
         pk=pk,
     )
+
     return render(request, "history/inspection_detail.html", {
         "inspection": inspection,
     })

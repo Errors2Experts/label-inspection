@@ -34,11 +34,13 @@ DATA_FIELDS = {
     'best_before': 'Best before date',
     'expiry_date': 'Expiry / use-by date',
     'ingredients': 'List of ingredients',
+    'nutrition_information': 'Nutritional information',
     'fssai_license': 'FSSAI licence number',
     'manufacturer': 'Manufacturer details',
     'packer': 'Packer details',
     'importer': 'Importer details',
     'other_declarations': 'Other declarations',
+    'veg_non_veg': 'Veg / non-veg symbol',
 }
 
 MAX_TEXT = 5000  # cap on text a rule examines (guards against pathological regex input)
@@ -251,6 +253,42 @@ def _manual_check(spec: RuleSpec, data: dict, ctx: dict) -> RuleOutcome:
     """Cannot be decided from the extracted fields (needs the physical label); always asks the inspector to verify."""
     return RuleOutcome(spec.code, REQUIRES_VERIFICATION, spec.parameters.get('prompt') or 'Verify on the physical label.')
 
+def _veg_non_veg_check(spec: RuleSpec, data: dict, ctx: dict) -> RuleOutcome:
+    """
+    Evaluate the inspector-confirmed veg/non-veg symbol.
+
+    VEG and NON_VEG:
+        Recognized symbol is present.
+
+    NOT_DETECTED:
+        Inspector confirms the symbol is missing.
+
+    UNCLEAR or empty:
+        Requires manual verification.
+    """
+    value = _text(data, 'veg_non_veg').upper()
+
+    if value in ('VEG', 'NON_VEG'):
+        return _ok(
+            spec,
+            f'{value} symbol confirmed on the physical label.',
+            value,
+        )
+
+    if value == 'NOT_DETECTED':
+        return _fail(
+            spec,
+            'Veg / non-veg symbol was not detected on the physical label.',
+            value,
+        )
+
+    return RuleOutcome(
+        spec.code,
+        REQUIRES_VERIFICATION,
+        'Veg / non-veg symbol is unclear or has not been verified. '
+        'Please inspect the physical label.',
+        value,
+    )
 
 RULE_TYPES = {
     'required': _required,
@@ -262,6 +300,7 @@ RULE_TYPES = {
     'contains_any': _contains_any_rule,
     'numeric_min': _numeric_min,
     'manual_check': _manual_check,
+    'veg_non_veg_check': _veg_non_veg_check,
 }
 
 
@@ -313,6 +352,11 @@ def validate_rule_config(rule_type: str, parameters: dict, applies_when: list, o
         for n in names:
             if n not in DATA_FIELDS:
                 errors.append(f'Unknown data field "{n}".')
+    if rule_type == 'veg_non_veg_check':
+        field_name = parameters.get('field', 'veg_non_veg')
+
+        if field_name != 'veg_non_veg':
+            errors.append('"field" must be "veg_non_veg".')
     if rule_type == 'numeric_min':
         try:
             Decimal(str(parameters.get('min', 0)))
