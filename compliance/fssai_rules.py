@@ -52,8 +52,9 @@ BASIC_RULES = [
      'contains_any', {'fields': ['other_declarations'], 'keywords': ['batch', 'lot', 'b.no', 'code'],
                       'fail_detail': 'No batch / lot / code number found in the declarations.'}, [], RV, ''),
     ('R-009', 'Veg / non-veg symbol on pack', 'Mandatory Declarations', 'major', PL,
-     'manual_check', {'prompt': 'Check the pack: green circle-in-square (veg) or brown triangle-in-square (non-veg).'},
-     [], RV, ''),
+    'veg_non_veg_check',
+    {'field': 'veg_non_veg'},
+    [], 'non_compliant', ''),
     ('R-010', 'Nutritional information panel', 'Mandatory Declarations', 'major', PL,
      'manual_check', {'prompt': 'Check the nutrition panel: energy value, protein, carbohydrate and fat, per 100 g / 100 ml '
                                 'or per serving, plus any nutrient for which a claim is made.'}, [], RV, ''),

@@ -14,6 +14,8 @@ from .models import *
 from .serializers import *
 from .ocr_service import extract_text
 from .ai_service import extract_label_data
+from .compliance_service import evaluate_inspection_compliance
+from .barcode_services import extract_inspection_barcodes
 
 logger = logging.getLogger(__name__)
 
@@ -182,11 +184,17 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 sequence=next_sequence,
             )
 
+            # Record the inspection start time only once,
+            # after the first image has been uploaded successfully.
+            if inspection.started_at is None:
+                inspection.started_at = timezone.now()
+
             if inspection.status == Inspection.Status.DRAFT:
                 inspection.status = Inspection.Status.IMAGE_CAPTURE
-                inspection.save(
-                    update_fields=["status", "updated_at"]
-                )
+
+            inspection.save(
+                update_fields=["started_at", "status", "updated_at"]
+            )
 
         return Response(
             InspectionImageSerializer(
@@ -338,13 +346,14 @@ class InspectionViewSet(viewsets.ModelViewSet):
         url_path="ai_analysis",
     )
 
+
     def ai_analysis(self, request, pk=None):
         inspection = self.get_object()
 
         if request.method == "GET":
             analysis = (
                 AIAnalysis.objects
-                .filter(inspection = inspection)
+                .filter(inspection=inspection)
                 .order_by("-id")
                 .first()
             )
@@ -374,19 +383,19 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        # POST: Ensure the Gemini key is configured.
+        # Ensure the Gemini key is configured.
         if not settings.GEMINI_API_KEY:
             return Response(
                 {"detail": "Gemini API key is not configured on the server."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        # Use only successfully completed OCR results.
+        # Retrieve successfully completed OCR results.
         ocr_results = (
             OCRResult.objects
             .filter(
-                inspection_image__inspection = inspection,
-                status = "COMPLETED",
+                inspection_image__inspection=inspection,
+                status="COMPLETED",
             )
             .select_related("inspection_image")
             .order_by("inspection_image__sequence")
@@ -412,11 +421,27 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Retrieve all uploaded inspection images in sequence order.
+        inspection_images = list(
+            inspection.images.order_by("sequence", "uploaded_at")
+        )
+
+        if not inspection_images:
+            return Response(
+                {
+                    "detail": (
+                        "No uploaded inspection images were found. "
+                        "Upload images before AI extraction."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Create a record so processing failures can also be tracked.
         analysis = AIAnalysis.objects.create(
-            inspection = inspection,
-            status = "PROCESSING",
-            error_message = "",
+            inspection=inspection,
+            status="PROCESSING",
+            error_message="",
         )
 
         inspection.status = "AI_PROCESSING"
@@ -425,12 +450,20 @@ class InspectionViewSet(viewsets.ModelViewSet):
         try:
             combined_ocr_text = "\n\n".join(ocr_section)
 
-            structured_data = extract_label_data(combined_ocr_text)
+            # Pass both OCR text and actual uploaded images to Gemini.
+            structured_data = extract_label_data(
+                combined_ocr_text,
+                image_files=[
+                    inspection_image.image
+                    for inspection_image in inspection_images
+                ],
+            )
 
             analysis.structured_data = structured_data
             analysis.status = "COMPLETED"
             analysis.error_message = ""
             analysis.processed_at = timezone.now()
+
             analysis.save(
                 update_fields=[
                     "structured_data",
@@ -445,7 +478,7 @@ class InspectionViewSet(viewsets.ModelViewSet):
 
             return Response(
                 AIAnalysisSerializer(analysis).data,
-                status=status.HTTP_200_OK
+                status=status.HTTP_200_OK,
             )
 
         except Exception as exe:
@@ -457,8 +490,10 @@ class InspectionViewSet(viewsets.ModelViewSet):
             analysis.status = "FAILED"
             analysis.error_message = str(exe)[:2000]
             analysis.processed_at = timezone.now()
+
             analysis.save(
                 update_fields=[
+                    "structured_data",
                     "status",
                     "error_message",
                     "processed_at",
@@ -468,7 +503,7 @@ class InspectionViewSet(viewsets.ModelViewSet):
             inspection.status = Inspection.Status.FAILED
             inspection.save(update_fields=["status", "updated_at"])
 
-            return Response (
+            return Response(
                 {
                     "detail": (
                         "AI extraction failed. Check the Django server logs "
@@ -478,8 +513,6 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-
-        # ====================== INSPECTOR VERIFICATION ======================
 
     @action(
         detail=True,
@@ -508,6 +541,9 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 .first()
             )
 
+            # Extract barcode information from all uploaded inspection images.
+            barcodes = extract_inspection_barcodes(inspection)
+
             return Response({
                 "inspection_id": inspection.pk,
                 "inspection_number": inspection.inspection_number,
@@ -520,6 +556,7 @@ class InspectionViewSet(viewsets.ModelViewSet):
                     VerifiedDataSerializer(verified_data).data
                     if verified_data else None
                 ),
+                "barcodes": barcodes,
             })
 
         # POST: Verification requires a completed AI analysis.
@@ -575,16 +612,63 @@ class InspectionViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            # Resolve product category for compliance evaluation.
+            product_category = ""
+
+            # Priority 1: Use the linked Product category.
+            if inspection.product_id:
+                product_category = (
+                    inspection.product.category or ""
+                ).strip()
+
+            # Priority 2: Use the previously saved verified category.
+            if not product_category:
+                existing_verified_data = (
+                    VerifiedInspectionData.objects
+                    .filter(inspection=inspection)
+                    .first()
+                )
+
+                if existing_verified_data:
+                    product_category = (
+                        existing_verified_data.product_category or ""
+                    ).strip()
+
+            # Priority 3: Use the category submitted by the inspector.
+            if not product_category:
+                product_category = request.data.get("product_category", "")
+
+                if not isinstance(product_category, str):
+                    product_category = ""
+
+                product_category = product_category.strip()
+
+            # Validate category.
+            if not product_category:
+                return Response(
+                    {
+                        "success": False,
+                        "detail": (
+                            "Product category is required. "
+                            "Please select a category before verification."
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             # Prevent an empty submission from being marked verified.
             editable_fields = {
                 "product_name",
                 "brand",
                 "mrp",
+                "veg_non_veg",
                 "net_quantity",
                 "manufacturing_date",
                 "best_before",
                 "expiry_date",
+                "barcode",
+                "barcode_type",
                 "ingredients",
+                "nutrition_information",
                 "fssai_license",
                 "manufacturer",
                 "packer",
@@ -622,9 +706,13 @@ class InspectionViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_409_CONFLICT,
                 )
 
+            # Copy request data and insert the resolved category.
+            verification_data = request.data.copy()
+            verification_data["product_category"] = product_category
+
             serializer = VerifiedDataSerializer(
                 instance=verified_data,
-                data=request.data,
+                data=verification_data,
                 partial=verified_data is not None,
                 context={"request": request},
             )
@@ -642,18 +730,89 @@ class InspectionViewSet(viewsets.ModelViewSet):
             inspection.save(
                 update_fields=["status", "updated_at"]
             )
+                
+        # Verification transaction has committed successfully.
+        # Now start Compliance evaluation separately.
 
-        return Response(
-            {
-                "detail": "Inspector verification completed successfully.",
-                "inspection_status": inspection.status,
-                "verified_data": VerifiedDataSerializer(
-                    verified_data
-                ).data,
-            },
-            status=(
-                status.HTTP_200_OK
-                if verified_data
-                else status.HTTP_201_CREATED
-            ),
-        )
+        inspection.status = Inspection.Status.EVALUATING
+        inspection.save(update_fields=["status", "updated_at"])
+
+        try:
+            compliance_result = evaluate_inspection_compliance(
+                inspection=inspection,
+                user=request.user,
+            )
+
+            # Compliance evaluation succeeded.
+            inspection.status = Inspection.Status.COMPLETED
+            inspection.completed_at = timezone.now()
+
+            inspection.save(
+                update_fields=[
+                    "status",
+                    "completed_at",
+                    "updated_at",
+                ]
+            )
+
+            return Response(
+                {
+                    "detail": (
+                        "Inspector verification and compliance evaluation "
+                        "completed successfully."
+                    ),
+                    "inspection_status": inspection.status,
+                    "verified_data": VerifiedDataSerializer(
+                        verified_data
+                    ).data,
+                    "compliance_result": {
+                        "id": compliance_result.pk,
+                        "overall_status": compliance_result.overall_status,
+                        "pack_name": compliance_result.pack_name,
+                        "pack_version": compliance_result.pack_version,
+
+                        "compliant_count": compliance_result.compliant_count,
+                        "non_compliant_count": compliance_result.non_compliant_count,
+                        "requires_verification_count": (
+                            compliance_result.verification_count
+                        ),
+                        "not_applicable_count": (
+                            compliance_result.not_applicable_count
+                        ),
+                    },
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception:
+            logger.exception(
+                "Compliance evaluation failed for inspection %s",
+                inspection.inspection_number,
+            )
+
+            # Keep verified data. A technical evaluation failure
+            # must not be treated as a product compliance violation.
+            inspection.status = Inspection.Status.VERIFIED
+            inspection.save(
+                update_fields=["status", "updated_at"]
+            )
+
+            return Response(
+                {
+                    "detail": (
+                        "Inspection verification succeeded, but compliance "
+                        "evaluation could not be completed."
+                    ),
+                    "inspection_status": inspection.status,
+                    "verified_data": VerifiedDataSerializer(
+                        verified_data
+                    ).data,
+                    "compliance_evaluation": {
+                        "status": "FAILED",
+                        "message": (
+                            "Check the Django server logs for the evaluation error."
+                        ),
+                    },
+                },
+                status=status.HTTP_200_OK,
+            )

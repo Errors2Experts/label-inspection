@@ -262,12 +262,29 @@ class RulePackSerializer(serializers.ModelSerializer):
 
 
 class RuleEvaluationSerializer(serializers.ModelSerializer):
+    reviewed_by_name = serializers.SerializerMethodField()
+
     class Meta:
         model = RuleEvaluation
         fields = [
-            'id', 'rule_code', 'rule_title', 'category_name', 'severity', 'regulation_ref', 'version_number',
-            'outcome', 'detail', 'observed',
-        ]  # fmt: skip
+            'id',
+            'rule_code',
+            'rule_title',
+            'category_name',
+            'severity',
+            'regulation_ref',
+            'version_number',
+            'outcome',
+            'detail',
+            'observed',
+            'review_decision',
+            'reviewed_by_name',
+            'reviewed_at',
+            'review_note',
+        ]
+
+    def get_reviewed_by_name(self, obj):
+        return obj.reviewed_by.full_name if obj.reviewed_by else ''
 
 
 class ViolationSerializer(serializers.ModelSerializer):

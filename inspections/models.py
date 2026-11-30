@@ -203,20 +203,37 @@ class VerifiedInspectionData(models.Model):
 
     product_name = models.CharField(max_length=255, blank=True)
     brand = models.CharField(max_length=255, blank=True)
-
-    mrp = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        null=True,
+    product_category = models.CharField(max_length=150,blank=True,help_text="Product category used for compliance evaluation.")
+    veg_non_veg = models.CharField(
+        max_length=20,
+        choices=[
+            ('VEG', 'Vegetarian'),
+            ('NON_VEG', 'Non-Vegetarian'),
+            ('NOT_DETECTED', 'Symbol Not Detected'),
+            ('UNCLEAR', 'Unclear'),
+        ],
         blank=True,
-        validators=[MinValueValidator(0)],
+        default='',
+        help_text='Inspector-confirmed veg/non-veg symbol on the food package.',
+    )
+
+    mrp = models.CharField(
+        max_length=50,
+        blank=True,
+        default=""
     )
 
     net_quantity = models.CharField(max_length=100, blank=True)
     manufacturing_date = models.CharField(max_length=100, blank=True)
+    barcode = models.CharField(max_length=100, blank=True, null=True)
+    barcode_type =models.CharField(max_length=50, blank=True, null=True)
     best_before = models.CharField(max_length=100, blank=True)
     expiry_date = models.CharField(max_length=100, blank=True)
     ingredients = models.TextField(blank=True)
+    nutrition_information = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Inspector-verified nutrition information extracted from the food label.")
     fssai_license = models.CharField(max_length=100, blank=True)
     manufacturer = models.TextField(blank=True)
     packer = models.TextField(blank=True)
@@ -234,3 +251,39 @@ class VerifiedInspectionData(models.Model):
 
     def __str__(self):
         return f"Verified Data - {self.inspection.inspection_number}"
+
+
+class InspectionProductCategory(models.Model):
+    """
+    Master list of product categories used by
+    Gemini classification in the Inspection module.
+    """
+
+    name = models.CharField(
+        max_length=150,
+        unique=True,
+    )
+
+    description = models.TextField(
+        blank=True,
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        verbose_name = "Inspection Product Category"
+        verbose_name_plural = "Inspection Product Categories"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name

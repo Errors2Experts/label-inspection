@@ -18,18 +18,28 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from accounts.views import profile_page
+from history.views import history_evidence
+from reports.views import report_list
 
 from inspections.pages import inspection_page
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path("api/auth/", include("accounts.urls")),
+    path("api/", include("accounts.urls")),
     path("api/products/", include("products.urls")),
     path("api/inspections/", include("inspections.urls")),
-    path("api/compliance/", include("compliance.urls")),
+    path("api/", include("compliance.urls")),
     path("api/history/", include("history.urls")),
     path("api/reports/", include("reports.urls")),
-
+    
+    path('', include('accounts.page_urls')),
+    path('', include('products.page_urls')),
+    path('', include('compliance.page_urls')),
+    # History frontend page
+    path("history/", history_evidence, name="history_page"),
+    # Reports frontend page
+    path("reports/", report_list, name="reports_page"),
     # New Inspection frontend page
     path("inspections/new/", inspection_page, name="inspection_page"),
 ]

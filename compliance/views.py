@@ -3,7 +3,9 @@ evaluation and results are open to every role so the Inspection module can call 
 
 import re
 
+from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 from django.db.models.deletion import ProtectedError
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -19,7 +21,9 @@ from .models import (
     ComplianceRule,
     Outcome,
     PackStatus,
+    ReviewDecision,
     RuleCategory,
+    RuleEvaluation,
     RulePack,
     Severity,
     Violation,
@@ -221,6 +225,97 @@ class ComplianceResultViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, 
         ctx = super().get_serializer_context()
         ctx['brief'] = self.action == 'list'
         return ctx
+
+    @action(
+        detail=True,
+        methods=['post'],
+        url_path='review-evaluation',
+    )
+    @transaction.atomic
+    def review_evaluation(self, request, pk=None):
+        """
+        POST /api/compliance/results/{id}/review-evaluation/
+
+        {
+            "evaluation_id": 12,
+            "decision": "approved",
+            "note": "Verified from the product label."
+        }
+        """
+
+        result = self.get_object()
+
+        evaluation_id = request.data.get('evaluation_id')
+        decision = request.data.get('decision')
+        note = str(request.data.get('note') or '').strip()
+
+        allowed_decisions = [
+            ReviewDecision.APPROVED,
+            ReviewDecision.REJECTED,
+            ReviewDecision.NEEDS_EVIDENCE,
+        ]
+
+        if decision not in allowed_decisions:
+            return Response(
+                {
+                    'detail': 'Choose approved, rejected, or needs_evidence.'
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            evaluation = (
+                RuleEvaluation.objects
+                .select_for_update()
+                .get(
+                    pk=evaluation_id,
+                    result=result,
+                )
+            )
+        except (RuleEvaluation.DoesNotExist, ValueError, TypeError):
+            return Response(
+                {'detail': 'Invalid rule evaluation for this result.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if evaluation.outcome != Outcome.REQUIRES_VERIFICATION:
+            return Response(
+                {
+                    'detail': 'Only rules requiring verification can be manually reviewed.'
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if decision == ReviewDecision.REJECTED and not note:
+            return Response(
+                {
+                    'note': 'Please provide a reason for rejecting this rule.'
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        evaluation.review_decision = decision
+        evaluation.reviewed_by = request.user
+        evaluation.reviewed_at = timezone.now()
+        evaluation.review_note = note
+
+        evaluation.save(
+            update_fields=[
+                'review_decision',
+                'reviewed_by',
+                'reviewed_at',
+                'review_note',
+            ]
+        )
+
+        return Response({
+            'message': 'Rule review saved successfully.',
+            'evaluation_id': evaluation.id,
+            'rule_code': evaluation.rule_code,
+            'review_decision': evaluation.review_decision,
+            'reviewed_at': evaluation.reviewed_at,
+            'review_note': evaluation.review_note,
+        })
 
 
 class ViolationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):

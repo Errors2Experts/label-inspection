@@ -149,10 +149,19 @@ class RulePack(models.Model):
         return 'active'
 
     def covers_category(self, category: str) -> bool:
-        cats = [c.strip().lower() for c in (self.product_categories or []) if str(c).strip()]
+        cats = {
+            c.strip().casefold()
+            for c in (self.product_categories or [])
+            if str(c).strip()
+        }
+
         if not cats:
             return True
-        return any(c in (category or '').lower() for c in cats)
+
+        if not category or not category.strip():
+            return False
+
+        return category.strip().casefold() in cats
 
 
 class RulePackItem(models.Model):
@@ -178,6 +187,14 @@ class ComplianceResult(models.Model):
     reference = models.CharField(
         max_length=100, blank=True, help_text='Free reference, e.g. an inspection number, until Inspection is linked'
     )
+    inspection = models.ForeignKey(
+        "inspections.Inspection",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="compliance_results",
+        help_text="Inspection associated with this compliance evaluation."
+    )
     reference_date = models.DateField(default=timezone.localdate, help_text='"Today" for expiry checks')
     data_snapshot = models.JSONField(default=dict)
     overall_status = models.CharField(max_length=25, choices=Outcome.choices)
@@ -196,7 +213,11 @@ class ComplianceResult(models.Model):
     def __str__(self):
         return f'Result #{self.pk} {self.overall_status}'
 
-
+class ReviewDecision(models.TextChoices):
+    PENDING = 'pending', 'Pending'
+    APPROVED = 'approved', 'Approved'
+    REJECTED = 'rejected', 'Rejected'
+    NEEDS_EVIDENCE = 'needs_evidence', 'Needs Evidence'
 class RuleEvaluation(models.Model):
     result = models.ForeignKey(ComplianceResult, on_delete=models.CASCADE, related_name='evaluations')
     rule_version = models.ForeignKey(RuleVersion, on_delete=models.PROTECT, related_name='evaluations')
@@ -209,7 +230,14 @@ class RuleEvaluation(models.Model):
     outcome = models.CharField(max_length=25, choices=Outcome.choices)
     detail = models.CharField(max_length=500, blank=True)
     observed = models.CharField(max_length=500, blank=True)
-
+    review_decision = models.CharField(
+        max_length=20,
+        choices=ReviewDecision.choices,
+        default=ReviewDecision.PENDING,
+    )
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL,null=True,blank=True,on_delete=models.SET_NULL,related_name='reviewed_rule_evaluations',)
+    reviewed_at = models.DateTimeField(null=True,blank=True,)
+    review_note = models.CharField(max_length=500,blank=True,)
     class Meta:
         ordering = ['rule_code']
 

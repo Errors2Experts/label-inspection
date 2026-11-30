@@ -47,8 +47,8 @@
         {% for ins in data %}
         <tr>
           <td><strong>{{ ins.inspection_number }}</strong></td>
-          <td>{{ ins.product.name }}</td>
-          <td>{{ ins.product.barcode|default:"-" }}</td>
+          <td>{{ ins.verified_data.product_name|default:"-" }}</td>
+          <td>{{ ins.verified_data.barcode|default:"-" }}</td>
           <td>{{ ins.inspector.get_full_name|default:ins.inspector.username }}</td>
           <td>{% include "partials/status_badge.html" with status=ins.status label=ins.get_status_display %}</td>
           <td>{{ ins.created_at|date:"d M Y" }}</td>
