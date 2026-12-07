@@ -1,4 +1,4 @@
-/* Profile (view/update, change password) and Roles & Permissions matrix. */
+/* Profile (view/update, change password). */
 (function () {
   'use strict';
   const { $, esc, api, showErrors, clearErrors, busy, toast, rolePill } = LIP;
@@ -39,20 +39,5 @@
     });
   }
 
-  const CELL = { yes: ['green', 'Yes'], no: ['red', 'No'], limited: ['amber', 'Limited'], permitted: ['amber', 'Permitted'] };
-
-  async function initRoles() {
-    try {
-      const { roles, matrix } = await api('/api/roles/');
-      $('#matrix-head').innerHTML = '<tr><th>Function</th>' + roles.map((r) => `<th class="center-cell">${esc(r.label)}</th>`).join('') + '</tr>';
-      $('#matrix-body').innerHTML = Object.entries(matrix).map(([fn, perms]) =>
-        `<tr><td><strong>${esc(fn)}</strong></td>` + roles.map((r) => {
-          const [kind, text] = CELL[perms[r.value]] || ['gray', perms[r.value]];
-          return `<td class="center-cell"><span class="pill ${kind}">${esc(text)}</span></td>`;
-        }).join('') + '</tr>').join('');
-    } catch (err) { $('#matrix-body').innerHTML = `<tr><td class="empty">${esc(err.message)}</td></tr>`; }
-  }
-
   if ($('#profile-form')) initProfile();
-  if ($('#matrix-body')) initRoles();
 })();

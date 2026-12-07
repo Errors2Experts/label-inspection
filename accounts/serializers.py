@@ -127,11 +127,14 @@ class ChangePasswordSerializer(serializers.Serializer):
         return value
 
 
-class PasswordResetRequestSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+class SetPasswordSerializer(serializers.Serializer):
+    """Admin sets a new password for another account; it must pass the same password policy as any other."""
 
+    new_password = serializers.CharField(style={'input_type': 'password'}, trim_whitespace=False)
 
-class PasswordResetConfirmSerializer(serializers.Serializer):
-    uid = serializers.CharField()
-    token = serializers.CharField()
-    new_password = serializers.CharField(style={'input_type': 'password'})
+    def validate_new_password(self, value):
+        try:
+            validate_password(value, user=self.context['target'])
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+        return value

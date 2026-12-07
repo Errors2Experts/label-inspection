@@ -1,4 +1,3 @@
-
 /* =========================================================
    LabelInspect — Inspection Module
    Based on the verified LabelInspect design prototype
@@ -36,7 +35,6 @@
     --text-muted: #64748b;
     --placeholder: #94a3b8;
 
-    --radius: 8px;
     --radius-lg: 12px;
 
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -45,84 +43,26 @@
     --transition: 0.15s ease;
 }
 
-/* ---------- Page defaults ---------- */
-
-/* Inspection page styles only */
-
-.inspection-page {
-    background: var(--bg);
-    color: var(--text);
-    font-family:
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        Roboto,
-        "Helvetica Neue",
-        Arial,
-        sans-serif;
-    line-height: 1.5;
-}
+/* ---------- Page defaults (fonts, colours come from base.css) ---------- */
 
 .inspection-page,
 .inspection-page * {
     box-sizing: border-box;
 }
 
-.inspection-page button,
-.inspection-page input,
-.inspection-page select,
-.inspection-page textarea {
-    font: inherit;
+.inspection-page {
+    max-width: 1100px;
 }
 
-.inspection-page button {
-    cursor: pointer;
-}
-
-.inspection-page a {
-    color: var(--primary);
-    text-decoration: none;
-}
-
-/* ---------- Inspection page header ---------- */
-
-
-.inspection-page-header {
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    gap: 16px;
-    margin-bottom: 24px;
-}
-
-.inspection-page-header h1 {
-    margin: 0;
-    flex: 0 1 auto;
-}
-
-.inspection-page-header .btn-cancel {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    margin: 0 0 0 auto;
-    white-space: nowrap;
-    padding: 10px 20px;
-    border: 1px solid #d1d5db;
-    border-radius: 8px;
-    background-color: #ffffff;
-    color: #374151;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
+/* Cancel button in the top bar (same look as other modules' secondary buttons) */
+.btn-cancel {
+    background: #fff;
+    color: var(--text);
+    border-color: var(--border-strong);
 }
 
 .btn-cancel:hover {
-    background-color: #f3f4f6;
+    background: #fff;
 }
 
 /* ---------- Five-step workflow navigation ---------- */
@@ -130,83 +70,100 @@
 .steps,
 .workflow-navigation {
     display: flex;
-    gap: 4px;
+    gap: 6px;
     width: 100%;
-    margin-bottom: 24px;
+    margin-bottom: 12px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
 }
 
 .step,
 .workflow-step {
-    position: relative;
     flex: 1;
     min-width: 0;
-    padding: 12px 8px;
+    padding: 10px 8px;
     border: 0;
-    border-bottom: 3px solid var(--border);
-    border-radius: 0;
+    border-radius: 8px;
     background: transparent;
     color: var(--text-muted);
     text-align: center;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.5;
-    transition:
-        color var(--transition),
-        border-color var(--transition),
-        background var(--transition);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color var(--transition), background var(--transition);
 }
 
 .step:hover,
 .workflow-step:hover {
     color: var(--primary);
-    background: rgba(20, 184, 166, 0.04);
+    background: #fff;
 }
 
 .step.active,
 .workflow-step.active {
-    border-bottom-color: var(--primary);
-    color: var(--primary);
-    font-weight: 650;
+    background: var(--primary);
+    color: #fff;
 }
 
 .step.done,
 .workflow-step.done,
 .step.completed,
 .workflow-step.completed {
-    border-bottom-color: var(--success);
+    background: var(--success-bg);
     color: var(--success);
 }
 
 .step:focus-visible,
 .workflow-step:focus-visible {
     outline: 2px solid var(--primary);
-    outline-offset: 3px;
+    outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+    .steps { overflow-x: auto; }
+    .step { flex: 0 0 auto; white-space: nowrap; padding: 10px 14px; }
 }
 
 /* ---------- Main panels and cards ---------- */
 
 .panel,
-.card,
 [data-panel] {
     min-width: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .05);
 }
 
 .panel {
     overflow: hidden;
-    margin-bottom: 20px;
+    margin-bottom: 10px;
 }
 
 .panel-header,
 .card-header {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 20px 20px 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-header p {
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.section-eyebrow {
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
 }
 
 .panel-header h2,
@@ -215,12 +172,12 @@
 .card-header h3 {
     margin: 0;
     color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 700;
 }
 
 .panel-body {
-    padding: 20px;
+    padding: 16px 20px;
 }
 
 .panel > h2,
@@ -297,21 +254,16 @@
 
 .form-group {
     min-width: 0;
-    margin-bottom: 16px;
-}
-
-.form-group label,
-.form-label,
-label {
-    color: var(--text);
+    margin-bottom: 10px;
 }
 
 .form-group label,
 .form-label {
     display: block;
     margin-bottom: 6px;
-    font-size: 13px;
-    font-weight: 500;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .form-group .help-text,
@@ -341,9 +293,9 @@ label {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
+    margin-top: 12px;
+    padding-top: 0;
+    border-top: 0;
 }
 
 /* ---------- Inputs, selects and textareas ---------- */
@@ -360,10 +312,10 @@ select,
 textarea {
     width: 100%;
     min-width: 0;
-    padding: 9px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
+    padding: 11px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: #fff;
     color: var(--text);
     font-size: 14px;
     line-height: 1.5;
@@ -384,8 +336,8 @@ input:focus,
 select:focus,
 textarea:focus {
     border-color: var(--primary);
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    outline: 2px solid rgba(15, 118, 110, .35);
+    box-shadow: none;
 }
 
 textarea {
@@ -418,51 +370,21 @@ input[type="checkbox"] {
 
 /* ---------- Buttons ---------- */
 
-.btn,
-button.btn,
-button[type="submit"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 38px;
-    padding: 8px 16px;
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-align: center;
-    text-decoration: none;
-    transition:
-        background var(--transition),
-        border-color var(--transition),
-        color var(--transition);
-}
-
-.btn-primary,
-button[type="submit"] {
-    border-color: var(--primary);
+/* Buttons: base.css .btn is the green primary look. Only map this module's class names onto it. */
+.btn-primary {
     background: var(--primary);
-    color: #ffffff;
-}
-
-.btn-primary:hover,
-button[type="submit"]:hover {
-    border-color: var(--primary-dark);
-    background: var(--primary-dark);
-    color: #ffffff;
+    border-color: var(--primary);
+    color: #fff;
 }
 
 .btn-secondary {
-    border-color: var(--border);
-    background: var(--surface);
+    background: #fff;
+    border-color: var(--border-strong);
     color: var(--text);
 }
 
 .btn-secondary:hover {
-    background: var(--bg);
-    border-color: #cbd5e1;
+    background: #fff;
 }
 
 .btn-success {
@@ -476,8 +398,7 @@ button[type="submit"]:hover {
 }
 
 .btn-sm {
-    min-height: 30px;
-    padding: 5px 10px;
+    padding: 6px 12px;
     font-size: 13px;
 }
 
@@ -494,7 +415,7 @@ button[type="submit"]:hover {
 button:disabled,
 .btn:disabled {
     cursor: not-allowed;
-    opacity: 0.55;
+    opacity: 0.6;
 }
 
 /* ---------- Product identification ---------- */
@@ -537,11 +458,11 @@ button:disabled,
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 190px;
-    padding: 32px 20px;
+    min-height: 120px;
+    padding: 16px 20px;
     border: 2px dashed var(--border);
     border-radius: var(--radius);
-    background: #fafbfc;
+    background: #fff;
     text-align: center;
     transition:
         border-color var(--transition),
@@ -594,11 +515,11 @@ button:disabled,
 
 /* Catalogue Reference Images */
 .catalogue-reference-section {
-    margin: 20px 0;
-    padding: 18px;
+    margin: 10px 0;
+    padding: 12px;
     border: 1px solid #dce3eb;
     border-radius: 10px;
-    background: #f8fafc;
+    background: #fff;
 }
 
 .catalogue-reference-section h3 {
@@ -632,7 +553,7 @@ button:disabled,
     width: 100%;
     height: 150px;
     object-fit: contain;
-    background: #f1f5f9;
+    background: #fff;
 }
 
 .catalogue-reference-item .image-label {
@@ -662,8 +583,8 @@ button:disabled,
 .image-preview-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 12px;
-    margin-top: 16px;
+    gap: 8px;
+    margin-top: 10px;
 }
 
 .image-preview img,
@@ -675,7 +596,7 @@ button:disabled,
     height: 120px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: #f1f5f9;
+    background: #fff;
     object-fit: cover;
 }
 
@@ -741,7 +662,7 @@ button:disabled,
     gap: 5px;
     padding: 3px 9px;
     border-radius: 20px;
-    background: #f1f5f9;
+    background: #fff;
     color: #475569;
     font-size: 12px;
     font-weight: 500;
@@ -783,7 +704,7 @@ button:disabled,
     padding: 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: #f8fafc;
+    background: #fff;
     color: var(--text);
     font-size: 12px;
     line-height: 1.6;
@@ -805,7 +726,7 @@ button:disabled,
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: #f8fafc;
+    background: #fff;
 }
 
 .field-item label {
@@ -869,7 +790,7 @@ button:disabled,
     padding: 14px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: #f8fafc;
+    background: #fff;
     font-size: 13px;
 }
 
@@ -1026,7 +947,7 @@ table {
 thead th {
     padding: 10px 12px;
     border-bottom: 1px solid var(--border);
-    background: #f8fafc;
+    background: #fff;
     color: var(--text-muted);
     font-size: 11px;
     font-weight: 600;
@@ -1043,7 +964,7 @@ tbody td {
 }
 
 tbody tr:hover {
-    background: #f8fafc;
+    background: #fff;
 }
 
 /* ---------- Previous / next navigation ---------- */
@@ -1175,3 +1096,125 @@ textarea:focus-visible {
         animation-duration: 0.01ms !important;
     }
 }
+
+/* =========================================================
+   Layout for the markup the earlier rules did not cover
+   (steps 1-5: context rows, processing cards, verification, result)
+   ========================================================= */
+
+.inspection-page { max-width: 1000px; margin: 0 auto; }
+.inspection-page h3 { margin: 0; }
+.panel-header > div { display: flex; flex-direction: column; gap: 4px; }
+.panel-header h2 { margin: 0; }
+.panel-header p { margin: 0; color: var(--text-muted); font-size: 14px; font-weight: 400; }
+.required-indicator { color: var(--red); }
+.form-note { color: var(--text-muted); font-size: 13px; }
+.product-divider { margin: 14px 0; color: var(--text-muted); font-size: 12px; font-weight: 700; text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+
+/* Inspection number / counts row */
+.inspection-context, .result-details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.inspection-context > div, .result-detail {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--border); border-radius: 10px; background: #fff;
+}
+.context-label { color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.inspection-context strong, .result-detail strong { font-size: 15px; overflow-wrap: anywhere; }
+
+/* OCR / AI progress cards */
+.processing-list { margin: 0 0 10px; gap: 8px; }
+.processing-item { justify-content: flex-start; align-items: flex-start; gap: 12px; padding: 10px 12px; }
+.processing-indicator {
+    flex: 0 0 34px; width: 34px; height: 34px; display: grid; place-items: center;
+    border-radius: 50%; background: #fff; border: 1px solid var(--primary); color: var(--primary);
+    font-weight: 700; font-size: 14px;
+}
+.processing-content { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; text-align: left; }
+.processing-content h3 { font-size: 15px; font-weight: 700; }
+.processing-content p { color: var(--text-muted); font-size: 13px; }
+.processing-status {
+    align-self: flex-start; margin-top: 4px; padding: 3px 12px; border-radius: 999px;
+    background: #fff; color: var(--gray-fg, #475569); font-size: 12px; font-weight: 600;
+}
+
+.extraction-output-section { margin-top: 0; }
+.extraction-output-section h3 { font-size: 15px; font-weight: 700; }
+.extraction-output-section .field-help { margin: 4px 0 10px; }
+pre.extraction-output {
+    margin: 0; max-height: 360px; overflow: auto; padding: 14px;
+    border: 1px solid var(--border); border-radius: 10px; background: #fff;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Button rows: Back on the left, actions on the right */
+.form-actions { justify-content: flex-end; }
+.form-actions [data-previous] { margin-right: auto; }
+
+/* Verification */
+.verification-notice {
+    margin-bottom: 10px; padding: 8px 12px;
+    border: 1px solid #fde68a; border-left: 4px solid var(--amber); border-radius: 10px;
+    background: var(--amber-bg, #fef3c7); color: var(--amber-fg, #92400e); font-size: 13px;
+}
+.verification-notice p { margin: 2px 0 0; }
+#verificationFields { margin-bottom: 10px; }
+#verificationFields label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+#verificationFields input, #verificationFields select, #verificationFields textarea { padding: 9px 12px; font-size: 14px; }
+#verificationFields textarea { min-height: 84px; }
+@media (max-width: 700px) { .verification-fields, #verificationFields { grid-template-columns: 1fr; } }
+
+.checkbox-card {
+    display: flex; align-items: flex-start; gap: 12px; margin-top: 4px; padding: 10px 12px;
+    border: 1px solid var(--border-strong); border-radius: 10px; background: #fff; cursor: pointer; font-weight: 400;
+}
+.checkbox-card input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--primary); }
+.checkbox-card-content { display: flex; flex-direction: column; gap: 2px; }
+.checkbox-card-content strong { font-size: 14px; }
+.checkbox-card-content small { color: var(--text-muted); font-size: 13px; }
+
+/* Result */
+.result-summary { display: block; text-align: center; padding: 0 0 10px; margin: 0; }
+.result-summary h3 { margin: 10px 0 4px; font-size: 20px; font-weight: 700; }
+.result-summary p { margin: 0; color: var(--text-muted); }
+.result-icon {
+    width: 54px; height: 54px; margin: 0 auto; display: grid; place-items: center;
+    border-radius: 50%; background: var(--green-bg, #dcfce7); color: var(--green-fg, #15803d); font-size: 26px; font-weight: 700;
+}
+.result-output { padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.result-output h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.result-output p { margin: 0; color: var(--text-muted); font-size: 13px; }
+
+/* Notice bar above the panels */
+.notice { margin-bottom: 10px; padding: 11px 14px; border: 1px solid #99f6e4; border-radius: 8px; background: var(--primary-soft, #f0fdfa); color: var(--primary-dark); font-size: 14px; }
+.notice:empty { display: none; }
+.notice.error { background: var(--red-bg); border-color: #fecaca; color: var(--red-fg); }
+.notice.success { background: var(--green-bg); border-color: #bbf7d0; color: var(--green-fg); }
+
+/* =========================================================
+   COMPACT MODE - edit the numbers here to tune spacing
+   ========================================================= */
+.inspection-page { max-width: none; margin: 0; }            /* use the full page width (no side gaps) */
+.steps { padding: 3px; margin-bottom: 8px; }
+.step { padding: 7px 8px; font-size: 13px; }
+.panel-header { padding: 10px 16px 8px; gap: 2px; }
+.panel-header h2 { font-size: 16px; }
+.panel-header p { font-size: 13px; }
+.panel-body { padding: 12px 16px; }
+.form-group { margin-bottom: 8px; }
+.form-group label { margin-bottom: 3px; }
+.inspection-page input[type="text"], .inspection-page input[type="number"], .inspection-page input[type="date"],
+.inspection-page input[type="file"], .inspection-page select, .inspection-page textarea { padding: 7px 12px; }
+.inspection-page textarea { min-height: 64px; }
+.product-divider { margin: 6px 0; }
+.checkbox-card { padding: 8px 12px; }
+.form-actions { margin-top: 8px; }
+.inspection-context > div, .result-detail { padding: 6px 12px; }
+.processing-item { padding: 8px 12px; }
+.processing-content { gap: 2px; }
+.verification-notice { padding: 6px 12px; }
+.result-output { padding: 10px 14px; }

@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{% static 'reports/css/reports.css' %}">
 {% endblock %}
 {% block title %}History &amp; Evidence{% endblock %}
-{% block page_title %}History &amp; Evidence{% endblock %}
+{% block heading %}History &amp; Evidence{% endblock %}
 {% block nav_history %}active{% endblock %}
 
 {% block content %}
@@ -65,6 +65,25 @@
       </tbody>
     </table>
   </div>
+
+  {% if page_obj.paginator.num_pages > 1 %}
+  <nav class="pagination" aria-label="History pages">
+    <span class="page-info">
+      Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+    </span>
+    {% if page_obj.has_previous %}
+      <a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>
+    {% else %}
+      <span class="btn btn-sm" aria-disabled="true" style="opacity:.5;pointer-events:none">← Previous</span>
+    {% endif %}
+    <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+    {% else %}
+      <span class="btn btn-sm" aria-disabled="true" style="opacity:.5;pointer-events:none">Next →</span>
+    {% endif %}
+  </nav>
+  {% endif %}
 </div>
 
 {% endblock %}

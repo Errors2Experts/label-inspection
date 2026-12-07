@@ -155,3 +155,15 @@ class ValidationTests(TestCase):
         self.assertTrue(ev.validate_rule_config('required', {'fields': ['brand']}, [{'field': 'brand', 'op': 'weird'}], ev.NON_COMPLIANT))
         self.assertTrue(ev.validate_rule_config('required', {'fields': ['brand']}, [], 'compliant'))
         self.assertTrue(ev.validate_rule_config('required', {'fields': ['brand'], 'on_missing': 'x'}, [], ev.NON_COMPLIANT))
+
+
+class NutritionRuleTests(TestCase):
+    def test_nutrition_present_needs_only_one_value(self):
+        """nutrition_present | one value filled / all blank / no panel | compliant / non_compliant / non_compliant"""
+        s = spec('nutrition_present')
+        one = {'nutrition_information': {'panel_detected': True, 'values': {'energy': '250 kcal', 'protein': ''}}}
+        blank = {'nutrition_information': {'panel_detected': True, 'values': {'energy': '', 'protein': ' '}}}
+        self.assertEqual(run(s, one), ev.COMPLIANT)
+        self.assertEqual(run(s, blank), ev.NON_COMPLIANT)
+        self.assertEqual(run(s, {'nutrition_information': {}}), ev.NON_COMPLIANT)
+        self.assertEqual(run(s, {}), ev.NON_COMPLIANT)

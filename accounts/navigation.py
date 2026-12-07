@@ -22,7 +22,6 @@ NAV_ITEMS = [
     {'key': 'reports', 'label': 'Reports', 'icon': '📄', 'url': '/reports/', 'roles': ALL, 'ready': True},
     {'section': 'Administration', 'roles': STAFF},
     {'key': 'users', 'label': 'Inspectors', 'icon': '👥', 'url': '/users/', 'roles': STAFF, 'ready': True},
-    {'key': 'roles', 'label': 'Roles & Permissions', 'icon': '🔐', 'url': '/roles/', 'roles': STAFF, 'ready': True},
 ]
 
 

@@ -1,227 +1,95 @@
 {% extends "base.html" %}
 
 {% block title %}Dashboard{% endblock %}
-{% block page_title %}Dashboard{% endblock %}
-{% block nav_dashboard %}active{% endblock %}
+{% block heading %}Dashboard{% endblock %}
 
 {% block extra_css %}
 <style>
-  .dash {
-    --teal: #0f766e;
-    --border: #e5e7eb;
-    --muted: #6b7280;
-    --ink: #111827;
-    color: var(--ink);
-  }
+  .dash { --teal: #0f766e; --border: #e5e7eb; --muted: #6b7280; --ink: #111827; color: var(--ink); }
+  .dash .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  .dash h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .dash .sub { font-size: 13px; color: var(--muted); }
+  .dash .empty-note { text-align: center; color: var(--muted); padding: 24px 12px; font-size: 14px; }
 
-  .dash .card {
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 20px 24px;
-  }
+  /* Top bar: date range + quick actions */
+  .dash-top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .range-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .range-pills a { padding: 6px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); text-decoration: none; background: #fff; }
+  .range-pills a.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .quick { display: flex; flex-wrap: wrap; gap: 10px; }
 
   /* KPI cards */
-  .dash-stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-    margin-bottom: 20px;
-  }
+  .dash-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+  .dash-stats.three { grid-template-columns: repeat(3, 1fr); }
+  .dash-stat .label { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .dash-stat .value { font-size: 32px; font-weight: 700; line-height: 1.2; margin: 6px 0 2px; }
+  .dash-stat.compliant .value { color: #15803d; }
+  .dash-stat.non_compliant .value { color: #b91c1c; }
+  .dash-stat.review .value { color: #b45309; }
+  .dash-stat.total .sub { color: var(--teal); font-weight: 500; }
 
-  .dash-stat .label {
-    font-size: 13px;
-    color: var(--muted);
-    font-weight: 500;
-  }
+  .dash-grid { display: grid; gap: 20px; align-items: start; margin-bottom: 20px; }
+  .dash-grid.two { grid-template-columns: 1fr 1fr; }
+  .dash-grid.wide { grid-template-columns: 2fr 1fr; }
+  .dash-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; }
+  .dash-head a { font-size: 13px; color: var(--teal); text-decoration: none; font-weight: 500; }
+  .dash-head a:hover { text-decoration: underline; }
 
-  .dash-stat .value {
-    font-size: 32px;
-    font-weight: 700;
-    line-height: 1.2;
-    margin: 6px 0 2px;
-  }
+  /* Donut */
+  .donut-wrap { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+  .donut { width: 150px; height: 150px; border-radius: 50%; position: relative; flex: none; }
+  .donut::after { content: ""; position: absolute; inset: 28px; background: #fff; border-radius: 50%; }
+  .donut-centre { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; z-index: 1; }
+  .donut-centre b { font-size: 26px; line-height: 1; }
+  .donut-centre span { font-size: 12px; color: var(--muted); }
+  .legend { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .legend li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .legend b { margin-left: auto; padding-left: 16px; }
 
-  .dash-stat .sub {
-    font-size: 13px;
-    color: var(--muted);
-  }
+  /* Daily bars */
+  .trend { display: flex; align-items: flex-end; gap: 3px; height: 150px; border-bottom: 1px solid var(--border); }
+  .trend .col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-width: 0; }
+  .trend .bar { background: var(--teal); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .85; }
+  .trend .bar.zero { background: var(--border); opacity: 1; }
+  .trend-axis { display: flex; gap: 3px; font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .trend-axis span { flex: 1; text-align: center; white-space: nowrap; overflow: visible; min-width: 0; }
 
-  .dash-stat.compliant .value {
-    color: #15803d;
-  }
+  /* Horizontal bars */
+  .hbars { list-style: none; margin: 0; padding: 0; }
+  .hbars li { padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .hbars li:last-child { border-bottom: 0; }
+  .hbars .row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .hbars .count { font-weight: 700; white-space: nowrap; }
+  .hbars .bar { height: 5px; background: #f1f5f9; border-radius: 999px; margin-top: 6px; overflow: hidden; }
+  .hbars .bar span { display: block; height: 100%; border-radius: 999px; background: var(--teal); }
+  .hbars.red .bar span { background: #dc2626; }
 
-  .dash-stat.non_compliant .value {
-    color: #b91c1c;
-  }
+  /* Tables */
+  .dash-table { width: 100%; border-collapse: collapse; }
+  .dash-table thead th { background: #f9fafb; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 10px 12px; }
+  .dash-table tbody td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border); }
+  .dash-table tbody tr:last-child td { border-bottom: 0; }
+  .dash-table a { color: inherit; text-decoration: none; }
+  .dash-table a:hover { color: var(--teal); text-decoration: underline; }
 
-  .dash-stat.review .value {
-    color: #b45309;
-  }
+  /* Badges */
+  .dash .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .dash .badge.compliant { background: #dcfce7; color: #15803d; }
+  .dash .badge.non_compliant { background: #fee2e2; color: #b91c1c; }
+  .dash .badge.review { background: #fef3c7; color: #b45309; }
+  .dash .badge.neutral { background: #f1f5f9; color: #475569; }
 
-  .dash-stat.total .sub {
-    color: var(--teal);
-    font-weight: 500;
-  }
-
-  /* Two-column body */
-  .dash-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 20px;
-    align-items: start;
-  }
-
-  .dash-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-
-  .dash-head h3 {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 600;
-  }
-
-  .dash-head a {
-    font-size: 13px;
-    color: var(--teal);
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .dash-head a:hover {
-    text-decoration: underline;
-  }
-
-  /* Recent inspections table */
-  .dash-table {
-    width: 100%;
-    border-collapse: collapse;
-  }
-
-  .dash-table thead th {
-    background: #f9fafb;
-    color: var(--muted);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    text-align: left;
-    padding: 10px 12px;
-  }
-
-  .dash-table thead th:first-child {
-    border-radius: 8px 0 0 8px;
-  }
-
-  .dash-table thead th:last-child {
-    border-radius: 0 8px 8px 0;
-  }
-
-  .dash-table tbody td {
-    padding: 13px 12px;
-    font-size: 14px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .dash-table tbody tr:last-child td {
-    border-bottom: 0;
-  }
-
-  .dash-empty {
-    text-align: center;
-    color: var(--muted);
-    padding: 24px 12px !important;
-  }
-
-  /* Status badges */
-  .dash .badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .dash .badge.compliant {
-    background: #dcfce7;
-    color: #15803d;
-  }
-
-  .dash .badge.non_compliant {
-    background: #fee2e2;
-    color: #b91c1c;
-  }
-
-  .dash .badge.review {
-    background: #fef3c7;
-    color: #b45309;
-  }
-
-  .dash .badge.neutral {
-    background: #f1f5f9;
-    color: #475569;
-  }
-
-  /* Top violations */
-  .dash-viol {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .dash-viol li {
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .dash-viol li:last-child {
-    border-bottom: 0;
-  }
-
-  .dash-viol .row {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 14px;
-  }
-
-  .dash-viol .count {
-    font-weight: 700;
-  }
-
-  .dash-viol .bar {
-    height: 5px;
-    background: #f1f5f9;
-    border-radius: 999px;
-    margin-top: 6px;
-    overflow: hidden;
-  }
-
-  .dash-viol .bar span {
-    display: block;
-    height: 100%;
-    background: #dc2626;
-    border-radius: 999px;
-  }
+  .pack-list { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .pack-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .pack-list li:last-child { border-bottom: 0; }
 
   @media (max-width: 1000px) {
-    .dash-stats {
-      grid-template-columns: repeat(2, 1fr);
-    }
-
-    .dash-grid {
-      grid-template-columns: 1fr;
-    }
+    .dash-stats, .dash-stats.three { grid-template-columns: repeat(2, 1fr); }
+    .dash-grid.two, .dash-grid.wide { grid-template-columns: 1fr; }
   }
-
   @media (max-width: 520px) {
-    .dash-stats {
-      grid-template-columns: 1fr;
-    }
+    .dash-stats, .dash-stats.three { grid-template-columns: 1fr; }
   }
 </style>
 {% endblock %}
@@ -229,6 +97,19 @@
 {% block content %}
 <div class="dash">
 
+  <div class="dash-top">
+    <div class="range-pills" role="group" aria-label="Date range">
+      {% for key, label in range_options %}
+      <a href="?range={{ key }}" class="{% if key == range %}on{% endif %}"{% if key == range %} aria-current="true"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </div>
+    <div class="quick">
+      <a class="btn" href="/inspections/new/">+ New Inspection</a>
+      <a class="btn secondary" href="/products/add/">Scan Barcode</a>
+    </div>
+  </div>
+
+  {# ---------- Everyone: headline numbers ---------- #}
   <div class="dash-stats">
     {% for c in cards %}
     <div class="card dash-stat {{ c.tone }}">
@@ -239,53 +120,179 @@
     {% endfor %}
   </div>
 
-  <div class="dash-grid">
+  {# ---------- Inspector: my work ---------- #}
+  {% if is_inspector %}
+  <div class="dash-grid wide">
     <div class="card">
-      <div class="dash-head">
-        <h3>Recent Inspections</h3>
-        <a href="{% url 'history_evidence' %}">View all</a>
-      </div>
+      <div class="dash-head"><h3>Continue where you left off</h3><span class="sub">Not finished yet</span></div>
       <table class="dash-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Product</th>
-            <th>Status</th>
-            <th>Date</th>
-          </tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Product</th><th>Status</th><th></th></tr></thead>
         <tbody>
-          {% for r in recent %}
+          {% for r in mine.in_progress %}
           <tr>
             <td><strong>#{{ r.number }}</strong></td>
             <td>{{ r.product }}</td>
             <td><span class="badge {{ r.status_class }}">{{ r.status_label }}</span></td>
-            <td>{{ r.date }}</td>
+            <td><a href="{% url 'inspection_detail' r.pk %}">Open</a></td>
           </tr>
           {% empty %}
-          <tr>
-            <td colspan="4" class="dash-empty">No inspections yet.</td>
-          </tr>
+          <tr><td colspan="4" class="empty-note">Nothing in progress. Start a new inspection.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
+    <div class="dash-stats" style="grid-template-columns:1fr;margin-bottom:0">
+      <div class="card dash-stat total"><div class="label">My inspections today</div><div class="value">{{ mine.today }}</div></div>
+      <div class="card dash-stat total"><div class="label">My inspections this week</div><div class="value">{{ mine.week }}</div></div>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- Admin: system numbers ---------- #}
+  {% if is_admin %}
+  <div class="dash-stats">
+    <div class="card dash-stat"><div class="label">Active users</div><div class="value">{{ admin.users_active }}</div><div class="sub">{{ admin.users_inactive }} inactive</div></div>
+    <div class="card dash-stat"><div class="label">Products added this week</div><div class="value">{{ admin.products_week }}</div></div>
+    <div class="card dash-stat"><div class="label">Reports this month</div><div class="value">{{ admin.reports_month }}</div></div>
+    <div class="card">
+      <div class="label sub" style="font-weight:500">Active rule pack</div>
+      <ul class="pack-list">
+        {% for p in admin.packs %}<li><span>{{ p.name }} <span class="sub">{{ p.version }}</span></span><b>{{ p.rules }} rules</b></li>
+        {% empty %}<li><span class="sub">No active pack</span></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ---------- Everyone: charts ---------- #}
+  <div class="dash-grid two">
+    <div class="card">
+      <div class="dash-head"><h3>Compliance split</h3><span class="sub">{{ range_label }}</span></div>
+      <div class="donut-wrap">
+        <div class="donut" style="background: {{ donut.style }}" role="img"
+             aria-label="Compliance split of {{ donut.total }} inspections">
+          <div class="donut-centre"><b>{{ donut.total }}</b><span>inspections</span></div>
+        </div>
+        <ul class="legend">
+          {% for l in donut.legend %}<li><i style="background:{{ l.colour }}"></i>{{ l.label }}<b>{{ l.value }}</b></li>{% endfor %}
+        </ul>
+      </div>
+    </div>
 
     <div class="card">
-      <div class="dash-head">
-        <h3>Top Violations</h3>
+      <div class="dash-head"><h3>Inspections per day</h3><span class="sub">Last {{ trend.days }} days · {{ trend.total }} total</span></div>
+      <div class="trend" role="img" aria-label="Inspections per day for the last {{ trend.days }} days">
+        {% for d in trend.series %}
+        <div class="col" title="{{ d.date }}: {{ d.count }}"><div class="bar{% if not d.count %} zero{% endif %}" style="height: {{ d.height }}%"></div></div>
+        {% endfor %}
       </div>
-      <ul class="dash-viol">
+      <div class="trend-axis">{% for d in trend.series %}<span>{{ d.label }}</span>{% endfor %}</div>
+    </div>
+  </div>
+
+  <div class="dash-grid two">
+    <div class="card">
+      <div class="dash-head"><h3>Compliance rate by category</h3><span class="sub">Finished inspections only</span></div>
+      <ul class="hbars">
+        {% for c in categories %}
+        <li>
+          <div class="row"><span>{{ c.name }}</span><span class="count">{{ c.rate }}% <span class="sub">({{ c.total }})</span></span></div>
+          <div class="bar"><span style="width: {{ c.rate }}%"></span></div>
+        </li>
+        {% empty %}<li class="empty-note">No finished inspections in this period.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="dash-head"><h3>Top violations</h3></div>
+      <ul class="hbars red">
         {% for v in violations %}
         <li>
           <div class="row"><span>{{ v.name }}</span><span class="count">{{ v.count }}</span></div>
           <div class="bar"><span style="width: {{ v.bar }}%"></span></div>
         </li>
-        {% empty %}
-        <li class="dash-empty" style="color:#6b7280;text-align:center;">No violations recorded.</li>
-        {% endfor %}
+        {% empty %}<li class="empty-note">No violations recorded.</li>{% endfor %}
       </ul>
     </div>
+  </div>
+
+  {# ---------- Admin and Supervisor: team ---------- #}
+  {% if is_admin or is_supervisor %}
+  <div class="dash-grid two">
+    <div class="card">
+      <div class="dash-head"><h3>{% if is_admin %}Inspections per inspector{% else %}Your team's inspections{% endif %}</h3><span class="sub">{{ range_label }}</span></div>
+      <ul class="hbars">
+        {% for p in per_inspector %}
+        <li>
+          <div class="row"><span>{{ p.name }}</span><span class="count">{{ p.count }}</span></div>
+          <div class="bar"><span style="width: {{ p.bar }}%"></span></div>
+        </li>
+        {% empty %}<li class="empty-note">No inspections in this period.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="dash-head"><h3>Waiting for review</h3><span class="sub">{{ awaiting_review.count }} in total</span></div>
+      <table class="dash-table">
+        <thead><tr><th>ID</th><th>Product</th><th>Inspector</th></tr></thead>
+        <tbody>
+          {% for r in awaiting_review.rows %}
+          <tr>
+            <td><a href="{% url 'inspection_detail' r.pk %}"><strong>#{{ r.number }}</strong></a></td>
+            <td>{{ r.product }}</td>
+            <td>{{ r.inspector }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="empty-note">Nothing is waiting for review.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if is_supervisor %}
+  <div class="card" style="margin-bottom:20px">
+    <div class="dash-head"><h3>Recent non-compliant items</h3><a href="{% url 'history_page' %}">Open history</a></div>
+    <table class="dash-table">
+      <thead><tr><th>ID</th><th>Product</th><th>Inspector</th><th>Date</th></tr></thead>
+      <tbody>
+        {% for r in recent_non_compliant %}
+        <tr>
+          <td><a href="{% url 'inspection_detail' r.pk %}"><strong>#{{ r.number }}</strong></a></td>
+          <td>{{ r.product }}</td>
+          <td>{{ r.inspector }}</td>
+          <td>{{ r.date }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="empty-note">No non-compliant items in this period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {# ---------- Everyone: recent inspections ---------- #}
+  <div class="card">
+    <div class="dash-head"><h3>Recent inspections</h3><a href="{% url 'history_page' %}">View all</a></div>
+    <table class="dash-table">
+      <thead>
+        <tr><th>ID</th><th>Product</th>{% if not is_inspector %}<th>Inspector</th>{% endif %}<th>Status</th><th>Date</th></tr>
+      </thead>
+      <tbody>
+        {% for r in recent %}
+        <tr>
+          <td><a href="{% url 'inspection_detail' r.pk %}"><strong>#{{ r.number }}</strong></a></td>
+          <td>{{ r.product }}</td>
+          {% if not is_inspector %}<td>{{ r.inspector }}</td>{% endif %}
+          <td><span class="badge {{ r.status_class }}">{{ r.status_label }}</span></td>
+          <td>{{ r.date }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="empty-note">No inspections in this period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 
 </div>

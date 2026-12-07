@@ -56,8 +56,8 @@ BASIC_RULES = [
     {'field': 'veg_non_veg'},
     [], 'non_compliant', ''),
     ('R-010', 'Nutritional information panel', 'Mandatory Declarations', 'major', PL,
-     'manual_check', {'prompt': 'Check the nutrition panel: energy value, protein, carbohydrate and fat, per 100 g / 100 ml '
-                                'or per serving, plus any nutrient for which a claim is made.'}, [], RV, ''),
+     'nutrition_present', {}, [], V,
+     'Nutritional information is missing: at least one nutrition value must be declared.'),
     ('R-011', 'List of ingredients must be declared', 'Ingredients & Additives', 'major', PL,
      'required', {'fields': ['ingredients']}, [], RV, 'Ingredient list not found (single-ingredient foods may be exempt).'),
 ]

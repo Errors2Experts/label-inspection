@@ -83,6 +83,11 @@ input, select, textarea { width: 100%; padding: 11px 14px; border: 1px solid var
 textarea { resize: vertical; min-height: 84px; }
 input::placeholder, textarea::placeholder { color: #94a3b8; }
 input:focus, select:focus, textarea:focus { outline: 2px solid rgba(15, 118, 110, .35); border-color: var(--primary); }
+/* Password box with a show / hide eye button */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 44px; }
+.pw-eye { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.pw-eye:hover, .pw-eye:focus-visible { color: var(--primary); background: rgba(15, 118, 110, .08); outline: none; }
 input:disabled { background: var(--gray-bg); color: var(--muted); }
 .invalid { border-color: var(--red) !important; }
 .field-error { color: var(--red); font-size: 13px; }
@@ -92,7 +97,7 @@ input:disabled { background: var(--gray-bg); color: var(--muted); }
 .alert.error { background: var(--red-bg); color: var(--red-fg); }
 .alert.success { background: var(--green-bg); color: var(--green-fg); }
 .alert.info { background: var(--primary-soft); color: var(--primary-dark); border: 1px solid #99f6e4; }
-
+.pw-eye.pw-inline { position: static; transform: none; display: inline-grid; vertical-align: middle; width: 28px; height: 28px; }
 /* ---- Tables, pills ---- */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }

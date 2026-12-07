@@ -12,7 +12,7 @@ class PageAccessTests(AccountsTestCase):
         self.assertContains(r, 'Sign in')
 
     def test_m1_tc_061_protected_pages_redirect_to_login_with_next(self):
-        for name in ('page-dashboard', 'page-users', 'page-roles', 'page-profile'):
+        for name in ('page-dashboard', 'page-users', 'page-profile'):
             r = self.client.get(reverse(name))
             self.assertEqual(r.status_code, 302, name)
             self.assertTrue(r['Location'].startswith('/login/?next='), name)
@@ -25,14 +25,13 @@ class PageAccessTests(AccountsTestCase):
 
     def test_m1_tc_063_inspector_forbidden_on_admin_pages(self):
         self.login_as(self.inspector)
-        for name in ('page-users', 'page-roles', 'page-user-add'):
+        for name in ('page-users', 'page-user-add'):
             self.assertEqual(self.client.get(reverse(name)).status_code, 403, name)
         self.assertEqual(self.client.get(reverse('page-user-detail', args=[1])).status_code, 403)
 
     def test_m1_tc_064_supervisor_read_only_pages(self):
         self.login_as(self.supervisor)
         self.assertEqual(self.client.get(reverse('page-users')).status_code, 200)
-        self.assertEqual(self.client.get(reverse('page-roles')).status_code, 200)
         self.assertEqual(self.client.get(reverse('page-user-add')).status_code, 403)
         self.assertEqual(self.client.get(reverse('page-user-edit', args=[self.inspector.pk])).status_code, 403)
         self.assertNotContains(self.client.get(reverse('page-users')), '+ Add Inspector')
@@ -43,7 +42,6 @@ class PageAccessTests(AccountsTestCase):
             ('page-dashboard', []),
             ('page-users', []),
             ('page-user-add', []),
-            ('page-roles', []),
             ('page-profile', []),
             ('page-user-detail', [self.inspector.pk]),
             ('page-user-edit', [self.inspector.pk]),
@@ -57,11 +55,10 @@ class PageAccessTests(AccountsTestCase):
         html = self.client.get(reverse('page-dashboard')).content.decode()
         self.assertIn('New Inspection', html)
         self.assertNotIn('Compliance Rules', html)
-        self.assertNotIn('Roles &amp; Permissions', html)
         self.login_as(self.admin)
         html = self.client.get(reverse('page-dashboard')).content.decode()
         self.assertIn('Compliance Rules', html)
-        self.assertIn('Roles &amp; Permissions', html)
+        self.assertNotIn('Roles &amp; Permissions', html)  # the page was removed
 
     def test_m1_tc_067_home_redirects_to_dashboard(self):
         self.login_as(self.inspector)

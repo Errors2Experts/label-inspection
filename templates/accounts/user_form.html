@@ -27,5 +27,19 @@
     <div class="form-actions"><a class="btn secondary" href="{% url 'page-users' %}">Cancel</a><button class="btn" type="submit">{% if mode == 'edit' %}Save changes{% else %}Create account{% endif %}</button></div>
   </form>
 </div>
+{% if mode == 'edit' %}
+<div class="card">
+  <div class="card-head"><div><h2>Set a new password</h2>
+    <p class="sub">Use this when the person has forgotten their password. Choose a new one, then tell them. They can change it themselves later from My Profile. Use the eye icon to check what you typed.</p></div></div>
+  <form id="setpw-form" data-id="{{ pk|default:'' }}" novalidate>
+    <div class="alert error" hidden></div>
+    <div class="form-grid">
+      <div class="field"><label for="new_password">New password <span class="req">*</span></label><input id="new_password" name="new_password" type="password" autocomplete="new-password" required><span class="hint">At least 8 characters; avoid common or all-numeric passwords.</span></div>
+      <div class="field"><label for="new_confirm">Confirm new password <span class="req">*</span></label><input id="new_confirm" name="new_confirm" type="password" autocomplete="new-password" required></div>
+    </div>
+    <div class="form-actions"><button class="btn" type="submit">Set password</button></div>
+  </form>
+</div>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'accounts/js/users.js' %}"></script>{% endblock %}

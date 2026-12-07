@@ -17,26 +17,40 @@ class ReportError(Exception):
 # ---------------------------------------------------------------------------
 def get_compliance_data(inspection):
     """
-    Return the stored compliance outcome for an inspection as a plain dict:
+    Return the stored compliance outcome for an inspection as a plain dict
+    (read from the latest ComplianceResult saved when the inspector verified the label):
 
-        {
-          'result': 'COMPLIANT' | 'NON_COMPLIANT' | 'REQUIRES_VERIFICATION' | 'NOT_APPLICABLE',
-          'rule_pack_name': 'FSSAI Basic Label Pack',
-          'rule_pack_version': 'v2.1',
-          'rule_results': [{'rule': 'MRP', 'status': 'Passed', 'message': ''}, ...],
-          'violations':   [{'rule': 'Net Quantity', 'message': 'Not declared'}, ...],
-        }
+        {'result': 'COMPLIANT' | 'NON_COMPLIANT' | 'REQUIRES_VERIFICATION' | 'NOT_APPLICABLE',
+         'rule_pack_name': ..., 'rule_pack_version': ...,
+         'rule_results': [{'rule': 'MRP must be declared', 'status': 'Passed', 'message': ''}, ...],
+         'violations':   [{'rule': 'MRP must be declared', 'message': 'MRP is missing.'}, ...]}
 
-    TODO: connect this to the Compliance Rules models (Module 4: result,
-    rule pack, per-rule outcomes, Violation). Until then it returns
-    REQUIRES_VERIFICATION so a report never claims "Compliant" without data.
+    If no evaluation exists yet it returns REQUIRES_VERIFICATION, so a report never claims
+    "Compliant" without data.
     """
+    from compliance.models import ComplianceResult
+
+    cr = (ComplianceResult.objects.filter(inspection=inspection)
+          .order_by('-evaluated_at', '-id').first())
+    if cr is None:
+        return {'result': Report.Result.REQUIRES_VERIFICATION, 'rule_pack_name': '',
+                'rule_pack_version': '', 'rule_results': [], 'violations': []}
+
+    labels = {'compliant': 'Passed', 'non_compliant': 'Failed',
+              'requires_verification': 'Needs Review', 'not_applicable': 'Not Applicable'}
+    rule_results, violations = [], []
+    for ev in cr.evaluations.all().order_by('rule_code'):
+        message = ev.detail or ''
+        rule_results.append({'rule': f'{ev.rule_code} {ev.rule_title}',
+                             'status': labels.get(ev.outcome, ev.outcome), 'message': message})
+        if ev.outcome == 'non_compliant':
+            violations.append({'rule': f'{ev.rule_code} {ev.rule_title}', 'message': message})
     return {
-        'result': Report.Result.REQUIRES_VERIFICATION,
-        'rule_pack_name': '',
-        'rule_pack_version': '',
-        'rule_results': [],
-        'violations': [],
+        'result': cr.overall_status.upper(),
+        'rule_pack_name': cr.pack_name,
+        'rule_pack_version': cr.pack_version,
+        'rule_results': rule_results,
+        'violations': violations,
     }
 
 

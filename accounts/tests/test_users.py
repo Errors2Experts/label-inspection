@@ -116,7 +116,6 @@ class RoleEnforcementTests(AccountsTestCase):
         self.login_as(self.inspector)
         self.assertEqual(self.client.get(reverse('user-list')).status_code, 403)
         self.assertEqual(self.client.post(reverse('user-list'), NEW_USER).status_code, 403)
-        self.assertEqual(self.client.get(reverse('roles')).status_code, 403)
 
     def test_m1_tc_041_supervisor_read_only_on_users(self):
         self.login_as(self.supervisor)
@@ -127,13 +126,6 @@ class RoleEnforcementTests(AccountsTestCase):
         self.assertEqual(
             self.client.patch(reverse('user-detail', args=[self.inspector.pk]), {'role': 'admin'}).status_code, 403
         )
-
-    def test_m1_tc_042_roles_matrix_for_admin(self):
-        self.login_as(self.admin)
-        r = self.client.get(reverse('roles'))
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual(len(r.data['roles']), 3)
-        self.assertEqual(r.data['matrix']['User Management']['inspector'], 'no')
 
     def test_m1_tc_043_superuser_forced_to_admin_role(self):
         su = User.objects.create_superuser('root', 'root@lip.test', PASSWORD)

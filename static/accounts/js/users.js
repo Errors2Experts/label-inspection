@@ -94,6 +94,24 @@
     });
   }
 
+  /* ---------- Admin sets a new password for a user ---------- */
+  function initSetPassword(form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearErrors(form);
+      const v = Object.fromEntries(new FormData(form));
+      if (!v.new_password) return showErrors(form, { data: { new_password: ['Please enter a new password.'] } });
+      if (v.new_password !== v.new_confirm) return showErrors(form, { data: { new_confirm: ['Passwords do not match.'] } });
+      const btn = $('button[type=submit]', form);
+      busy(btn, true, 'Saving…');
+      try {
+        const res = await api(`/api/users/${form.dataset.id}/set-password/`, { method: 'POST', body: { new_password: v.new_password } });
+        toast(res.detail, 'success');
+        form.reset();
+      } catch (err) { showErrors(form, err); } finally { busy(btn, false); }
+    });
+  }
+
   /* ---------- Details ---------- */
   async function initDetail(box) {
     try {
@@ -102,12 +120,30 @@
       box.innerHTML = `<div class="profile-head"><div class="avatar lg">${esc(u.initials)}</div>
           <div style="flex:1"><h2>${esc(u.full_name)}</h2><div class="pills">${rolePill(u.role)}${statusPill(u.is_active)}</div></div>${actions}</div>
         <dl class="dl"><dt>Username</dt><dd>@${esc(u.username)}</dd><dt>Email</dt><dd>${esc(u.email)}</dd>
+${isAdmin ? `<dt>Password</dt><dd><span id="pw-val">••••••••</span> <button type="button" id="pw-eye" class="pw-eye pw-inline" aria-label="Show password" aria-pressed="false">👁</button></dd>` : ''}
           <dt>Employee ID</dt><dd>${esc(u.employee_id || '—')}</dd><dt>Phone</dt><dd>${esc(u.phone || '—')}</dd>
           <dt>Last login</dt><dd>${esc(fmtDate(u.last_login))}</dd><dt>Account created</dt><dd>${esc(fmtDate(u.created_at))}</dd></dl>`;
+      const eye = $('#pw-eye', box);
+      if (eye) {
+        let plain = null, shown = false;
+        eye.addEventListener('click', async () => {
+          const out = $('#pw-val', box);
+          if (shown) { out.textContent = '••••••••'; shown = false; eye.setAttribute('aria-pressed', 'false'); return; }
+          if (plain === null) {
+            try {
+              const r = await api(`/api/users/${u.id}/reveal-password/`, { method: 'POST' });
+              plain = r.password || '';
+            } catch (err) { toast(err.message, 'error'); return; }
+          }
+          if (!plain) { toast('No password is stored for this user yet. Use Edit → Set a new password.', 'error'); return; }
+          out.textContent = plain; shown = true; eye.setAttribute('aria-pressed', 'true');
+        });
+      }
     } catch (err) { box.innerHTML = `<div class="empty">${esc(err.status === 404 ? 'User not found.' : err.message)}</div>`; }
   }
 
   if ($('#user-rows')) initList();
   if ($('#user-form')) initForm($('#user-form'));
+  if ($('#setpw-form')) initSetPassword($('#setpw-form'));
   if ($('#detail')) initDetail($('#detail'));
 })();

@@ -4,6 +4,7 @@ these views only enforce login / role and render the template shell."""
 from urllib.parse import quote
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -40,20 +41,17 @@ class LoginPage(PageView):
     redirect_if_authenticated = True
 
 
-class ForgotPasswordPage(PageView):
-    template_name = 'accounts/forgot_password.html'
-    public = True
-
-
-class ResetPasswordPage(PageView):
-    template_name = 'accounts/reset_password.html'
-    public = True
-
-
 class DashboardPage(PageView):
-    """Placeholder landing page; Module 7 replaces it with the real dashboard."""
+    """Landing page: the role-aware dashboard (numbers come from dashboard.services)."""
 
-    template_name = 'accounts/dashboard.html'
+    template_name = 'dashboard/dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        from dashboard.services import get_dashboard_data  # imported here to keep accounts independent at load time
+
+        context = super().get_context_data(**kwargs)
+        context.update(get_dashboard_data(self.request.user, self.request.GET.get('range')))
+        return context
 
 
 class UserListPage(PageView):
@@ -73,13 +71,21 @@ class UserFormPage(PageView):
 
 
 class UserDetailPage(PageView):
+    """Anyone signed in may open it, but only for profiles their role is allowed to see:
+    Inspector - own only; Supervisor - own and Inspectors; Admin - everyone."""
+
     template_name = 'accounts/user_detail.html'
-    roles = STAFF
 
-
-class RolesPage(PageView):
-    template_name = 'accounts/roles.html'
-    roles = STAFF
+    def dispatch(self, request, *args, **kwargs):
+        user, pk = request.user, kwargs.get('pk')
+        if user.is_authenticated and pk != user.pk:
+            allowed = user.role == Role.ADMIN or (
+                user.role == Role.SUPERVISOR
+                and get_user_model().objects.filter(pk=pk, role=Role.INSPECTOR).exists()
+            )
+            if not allowed:
+                return render(request, 'accounts/forbidden.html', status=403)
+        return super().dispatch(request, *args, **kwargs)
 
 
 class ProfilePage(PageView):

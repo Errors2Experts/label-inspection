@@ -1,18 +1,11 @@
 import logging
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
-from django.contrib.auth.password_validation import validate_password
-from django.contrib.auth.tokens import default_token_generator
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
 from django.db.models import Q
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -22,23 +15,21 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Role
-from .permissions import ROLE_PERMISSION_MATRIX, IsAdmin, IsAdminOrSupervisor
+from .permissions import IsAdmin
 from .serializers import (
     ChangePasswordSerializer,
     LoginSerializer,
-    PasswordResetConfirmSerializer,
-    PasswordResetRequestSerializer,
     ProfileSerializer,
+    SetPasswordSerializer,
     UserCreateSerializer,
     UserSerializer,
 )
+from .crypto import decrypt
 
 User = get_user_model()
 logger = logging.getLogger('lip.accounts')
 
 INVALID_CREDENTIALS = 'Invalid username/email or password.'  # never reveal which part was wrong
-RESET_REQUESTED = 'If an account exists for this email, a password reset link has been sent.'
-RESET_INVALID = 'This password reset link is invalid or has expired.'
 
 
 # --- Authentication (FR-AUTH-001) -------------------------------------------------
@@ -91,60 +82,6 @@ class LogoutView(APIView):
         return Response({'detail': 'Logged out.'})
 
 
-@method_decorator(csrf_protect, name='dispatch')
-class PasswordResetRequestView(APIView):
-    """POST /api/auth/password-reset/  {email}. Always returns the same message."""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = 'password_reset'
-
-    def post(self, request):
-        ser = PasswordResetRequestSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        user = User.objects.filter(email__iexact=ser.validated_data['email'], is_active=True).first()
-        if user:
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            link = f'{settings.FRONTEND_RESET_URL}?uid={uid}&token={token}'
-            send_mail(
-                subject='LIP - password reset',
-                message=f'Hello {user.get_username()},\n\nUse this link to reset your password:\n{link}\n\n'
-                'If you did not request this, you can ignore this email.',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-            )
-            logger.info('Password reset requested user=%s', user.username)
-        return Response({'detail': RESET_REQUESTED})
-
-
-@method_decorator(csrf_protect, name='dispatch')
-class PasswordResetConfirmView(APIView):
-    """POST /api/auth/password-reset/confirm/  {uid, token, new_password}"""
-
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def post(self, request):
-        ser = PasswordResetConfirmSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        try:
-            user = User.objects.get(pk=force_str(urlsafe_base64_decode(ser.validated_data['uid'])), is_active=True)
-        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
-            return Response({'detail': RESET_INVALID}, status=status.HTTP_400_BAD_REQUEST)
-        if not default_token_generator.check_token(user, ser.validated_data['token']):
-            return Response({'detail': RESET_INVALID}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            validate_password(ser.validated_data['new_password'], user=user)
-        except DjangoValidationError as exc:
-            return Response({'new_password': exc.messages}, status=status.HTTP_400_BAD_REQUEST)
-        user.set_password(ser.validated_data['new_password'])
-        user.save(update_fields=['password', 'updated_at'])  # also invalidates the used token
-        logger.info('Password reset completed user=%s', user.username)
-        return Response({'detail': 'Password has been reset. You can now log in.'})
-
-
 # --- User / inspector management (FR-AUTH-004) -----------------------------------
 
 
@@ -160,7 +97,7 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ('list', 'retrieve'):
-            return [IsAdminOrSupervisor()]
+            return [IsAuthenticated()]  # what each role can see is decided in get_queryset
         return [IsAdmin()]
 
     def get_serializer_class(self):
@@ -168,6 +105,11 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        me = self.request.user
+        if me.role == Role.SUPERVISOR:
+            qs = qs.filter(Q(pk=me.pk) | Q(role=Role.INSPECTOR))
+        elif me.role == Role.INSPECTOR:
+            qs = qs.filter(pk=me.pk)
         p = self.request.query_params
         if p.get('role') in Role.values:
             qs = qs.filter(role=p['role'])
@@ -211,6 +153,33 @@ class UserViewSet(viewsets.ModelViewSet):
         logger.info('User deactivated user=%s by=%s', user.username, request.user.username)
         return Response(UserSerializer(user).data)
 
+    @action(detail=True, methods=['post'], url_path='set-password')
+    def set_password(self, request, pk=None):
+        """POST /api/users/<id>/set-password/ {new_password} - Admin sets a new password for a user who forgot theirs.
+
+        Replaces the old e-mailed reset link: the admin tells the person the new password in person.
+        """
+        user = self.get_object()
+        ser = SetPasswordSerializer(data=request.data, context={'target': user})
+        ser.is_valid(raise_exception=True)
+        user.set_password(ser.validated_data['new_password'])
+        user.save(update_fields=['password', 'password_enc', 'updated_at'])
+        request.user.save(update_fields=['password', 'password_enc', 'updated_at'])
+        user.save(update_fields=['password', 'updated_at'])
+        if user.pk == request.user.pk:
+            update_session_auth_hash(request, user)  # an admin changing their own password stays signed in
+        logger.info('Password set by admin user=%s by=%s', user.username, request.user.username)
+        return Response({'detail': f'Password updated for {user.username}.'})
+    
+    @action(detail=True, methods=['post'], url_path='reveal-password')
+    def reveal_password(self, request, pk=None):
+        """POST /api/users/<id>/reveal-password/ - Admin views a user's current password."""
+        user = self.get_object()
+        logger.warning('Password viewed user=%s by=%s', user.username, request.user.username)
+        plain = decrypt(user.password_enc) if user.password_enc else None
+        response = Response({'password': plain})
+        response['Cache-Control'] = 'no-store'
+        return response
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
         user = self.get_object()
@@ -253,26 +222,12 @@ class ChangePasswordView(APIView):
         ser = ChangePasswordSerializer(data=request.data, context={'request': request})
         ser.is_valid(raise_exception=True)
         request.user.set_password(ser.validated_data['new_password'])
+        user.save(update_fields=['password', 'password_enc', 'updated_at'])
+        request.user.save(update_fields=['password', 'password_enc', 'updated_at'])
         request.user.save(update_fields=['password', 'updated_at'])
         update_session_auth_hash(request, request.user)  # keep this session logged in
         return Response({'detail': 'Password changed.'})
 
-
-# --- Roles & permissions screen ---------------------------------------------------
-
-
-class RoleListView(APIView):
-    """GET /api/roles/ - roles plus the FDS 7.2 permission matrix (read-only)."""
-
-    permission_classes = [IsAdminOrSupervisor]
-
-    def get(self, request):
-        return Response(
-            {
-                'roles': [{'value': value, 'label': label} for value, label in Role.choices],
-                'matrix': ROLE_PERMISSION_MATRIX,
-            }
-        )
 
 # --- Profile frontend page ------------------------------------------------
 

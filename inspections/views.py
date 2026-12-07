@@ -16,6 +16,7 @@ from .ocr_service import extract_text
 from .ai_service import extract_label_data
 from .compliance_service import evaluate_inspection_compliance
 from .barcode_services import extract_inspection_barcodes
+from .product_sync import sync_product_from_inspection
 
 logger = logging.getLogger(__name__)
 
@@ -732,6 +733,15 @@ class InspectionViewSet(viewsets.ModelViewSet):
             )
                 
         # Verification transaction has committed successfully.
+        # Add / update the Product Catalogue entry (must never block verification).
+        try:
+            sync_product_from_inspection(inspection, verified_data, request.user)
+        except Exception:
+            logger.exception(
+                "Product catalogue sync failed for inspection %s",
+                inspection.inspection_number,
+            )
+
         # Now start Compliance evaluation separately.
 
         inspection.status = Inspection.Status.EVALUATING

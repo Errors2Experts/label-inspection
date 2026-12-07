@@ -290,6 +290,25 @@ def _veg_non_veg_check(spec: RuleSpec, data: dict, ctx: dict) -> RuleOutcome:
         value,
     )
 
+def _nutrition_present(spec: RuleSpec, data: dict, ctx: dict) -> RuleOutcome:
+    """Passes when the inspector-verified nutrition panel has at least one value filled in.
+
+    Not every nutrient has to be present: one declared value is enough. Fails only when the panel is
+    missing or every value is empty.
+    """
+    info = data.get('nutrition_information')
+    values = info.get('values') if isinstance(info, dict) else None
+    filled = {
+        name: str(value).strip()
+        for name, value in (values or {}).items()
+        if value is not None and str(value).strip()
+    }
+    if filled:
+        names = ', '.join(sorted(filled))
+        return _ok(spec, f'Nutrition information declared ({len(filled)} value(s) found).', names)
+    return _fail(spec, 'No nutrition value was found. At least one nutrition value must be declared.')
+
+
 RULE_TYPES = {
     'required': _required,
     'regex': _regex,
@@ -301,6 +320,7 @@ RULE_TYPES = {
     'numeric_min': _numeric_min,
     'manual_check': _manual_check,
     'veg_non_veg_check': _veg_non_veg_check,
+    'nutrition_present': _nutrition_present,
 }
 
 

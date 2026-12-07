@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from accounts.models import Role
-from accounts.permissions import IsAnyRole, roles_required
+from accounts.permissions import IsAnyRole, roles_required, scope_by_owner
 
 from .gtin import validate_gtin
 from .models import Product, ProductSource
@@ -53,7 +53,8 @@ class ProductViewSet(
         return [IsAnyRole()]
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        # Admin sees all; a Supervisor sees Inspectors' products and their own; an Inspector sees only their own.
+        qs = scope_by_owner(super().get_queryset(), self.request.user, 'created_by', include_ownerless=True)
         params = self.request.query_params
         term = clean_search_term(params.get('q'))
         if term:
@@ -83,7 +84,8 @@ class ProductViewSet(
     @action(detail=False, methods=['get'], pagination_class=None)
     def categories(self, request):
         """GET /api/products/categories/ - distinct product categories, for the list filter dropdown."""
-        names = Product.objects.exclude(category='').values_list('category', flat=True).distinct().order_by('category')
+        visible = scope_by_owner(Product.objects.all(), request.user, 'created_by', include_ownerless=True)
+        names = visible.exclude(category='').values_list('category', flat=True).distinct().order_by('category')
         return Response(list(names))
 
     @action(detail=False, methods=['get'], throttle_classes=[ProductLookupThrottle])

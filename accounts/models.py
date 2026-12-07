@@ -1,6 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-
+from .crypto import encrypt
 
 class Role(models.TextChoices):
     ADMIN = 'admin', 'Admin'
@@ -34,7 +34,9 @@ class User(AbstractUser):
         if self.is_superuser:
             self.role = Role.ADMIN
         super().save(*args, **kwargs)
-
+    def set_password(self, raw_password):
+        super().set_password(raw_password)
+        self.password_enc = encrypt(raw_password) if raw_password else ''
     @property
     def full_name(self):
         return self.get_full_name().strip() or self.username

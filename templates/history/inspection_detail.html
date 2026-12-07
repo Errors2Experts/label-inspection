@@ -6,10 +6,10 @@
 {% endblock %}
 
 {% block title %}{{ inspection.inspection_number }}{% endblock %}
-{% block page_title %}{{ inspection.inspection_number }}{% endblock %}
+{% block heading %}{{ inspection.inspection_number }}{% endblock %}
 {% block nav_history %}active{% endblock %}
 
-{% block topbar_actions %}
+{% block actions %}
 <a href="{% url 'history_evidence' %}" class="btn">Back to History</a>
 <a href="#" class="btn btn-primary">Download Report</a>
 {% endblock %}
