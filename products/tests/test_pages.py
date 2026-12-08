@@ -71,5 +71,5 @@ class CataloguePageTests(CatalogueTestCase):
         call_command('seed_products', stdout=StringIO())
         self.login_as(self.admin)
         p = Product.objects.get(name='Tata Salt')
-        r = self.client.put(f'/api/products/{p.pk}/', {'name': 'Tata Salt', 'gtin': p.gtin, 'category': 'Other'}, format='json')
+        r = self.client.put(reverse('product-detail', args=[p.pk]), {'name': 'Tata Salt', 'gtin': p.gtin, 'category': 'Other'}, format='json')
         self.assertEqual(r.status_code, 200, r.data)

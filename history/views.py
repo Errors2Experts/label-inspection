@@ -1,26 +1,26 @@
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.shortcuts import render, get_object_or_404
 from django.db.models import Q
+from django.shortcuts import get_object_or_404, render
 
 from accounts.permissions import scope_by_owner
 from inspections.models import Inspection
 
-PAGE_SIZE = 10  # inspections per page on History & Evidence
+PAGE_SIZE = 10
 
 
 def _visible_inspections(user):
-    """Admin: all. Supervisor: Inspectors' inspections and their own. Inspector: only their own."""
-    return scope_by_owner(Inspection.objects.all(), user, 'inspector')
+    """Admin - all; Supervisor - their Inspectors' inspections and their own; Inspector - only their own."""
+    return scope_by_owner(
+        Inspection.objects.select_related("product", "inspector", "verified_data"),
+        user,
+        "inspector",
+    )
 
 
 @login_required
 def history_evidence(request):
-    data = (
-        _visible_inspections(request.user)
-        .select_related("product", "inspector", "verified_data")
-        .order_by("-created_at")
-    )
+    data = _visible_inspections(request.user).order_by("-created_at")
 
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -41,10 +41,8 @@ def history_evidence(request):
     if date:
         data = data.filter(created_at__date=date)
 
-    # Paginate so a long history does not need endless scrolling.
     page_obj = Paginator(data, PAGE_SIZE).get_page(request.GET.get("page"))
 
-    # Keep the active filters in the Previous / Next links.
     params = request.GET.copy()
     params.pop("page", None)
 
@@ -58,10 +56,9 @@ def history_evidence(request):
 
 @login_required
 def inspection_detail(request, pk):
+    # Same visibility rule as the list: opening someone else's inspection by URL gives a 404.
     inspection = get_object_or_404(
-        _visible_inspections(request.user)
-        .select_related("product", "inspector", "verified_data")
-        .prefetch_related("images"),
+        _visible_inspections(request.user).prefetch_related("images"),
         pk=pk,
     )
 

@@ -113,9 +113,14 @@ class RoleEnforcementTests(AccountsTestCase):
     """Roles must restrict access to unauthorised functions (FDS 9.9)."""
 
     def test_m1_tc_040_inspector_denied_user_management(self):
+        """Inspector | can see only their own profile; cannot create, edit or delete users"""
         self.login_as(self.inspector)
-        self.assertEqual(self.client.get(reverse('user-list')).status_code, 403)
+        r = self.client.get(reverse('user-list'))
+        self.assertEqual(r.status_code, 200)
+        data = r.data['results'] if isinstance(r.data, dict) else r.data
+        self.assertEqual([u['username'] for u in data], ['insp1'])
         self.assertEqual(self.client.post(reverse('user-list'), NEW_USER).status_code, 403)
+        self.assertEqual(self.client.delete(reverse('user-detail', args=[self.inspector.pk])).status_code, 403)
 
     def test_m1_tc_041_supervisor_read_only_on_users(self):
         self.login_as(self.supervisor)

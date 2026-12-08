@@ -7,25 +7,31 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import scope_by_owner
 from inspections.models import Inspection
 
 from .models import Report
 from .services import ReportError, build_report_context, create_report
 
 
-def _reports():
-    return Report.objects.select_related(
+# Who sees what (same rule as History): Admin - everything; Supervisor - their Inspectors' items and their own;
+# Inspector - only their own.
+def _reports(user):
+    qs = Report.objects.select_related(
         'inspection', 'inspection__product', 'inspection__inspector', 'generated_by'
     )
+    return scope_by_owner(qs, user, 'inspection__inspector')
 
 
-def _inspections():
-    return Inspection.objects.select_related('product', 'inspector')
+def _inspections(user):
+    qs = Inspection.objects.select_related('product', 'inspector')
+    return scope_by_owner(qs, user, 'inspector')
 
 
 # ------------------------------- Report List -------------------------------
+@login_required
 def report_list(request):
-    reports = _reports()
+    reports = _reports(request.user)
 
     q = request.GET.get('q', '').strip()
     result = request.GET.get('result', '').strip()
@@ -55,10 +61,11 @@ def report_list(request):
 
 
 # ------------------------------ Generate Report ------------------------------
+@login_required
 def report_generate_list(request):
     """Completed inspections that do not have a report yet."""
     inspections = (
-        _inspections()
+        _inspections(request.user)
         .filter(status=Inspection.Status.COMPLETED, report__isnull=True)
         .order_by('-completed_at', '-created_at')
     )
@@ -66,9 +73,10 @@ def report_generate_list(request):
 
 
 
+@login_required
 @require_POST
 def report_generate(request, inspection_pk):
-    inspection = get_object_or_404(_inspections(), pk=inspection_pk)
+    inspection = get_object_or_404(_inspections(request.user), pk=inspection_pk)
     try:
         report = create_report(inspection, request.user)
     except ReportError as exc:
@@ -83,8 +91,9 @@ def report_generate(request, inspection_pk):
 
 
 # ------------------------------ Preview / Print ------------------------------
+@login_required
 def report_preview(request, pk):
-    report = get_object_or_404(_reports(), pk=pk)
+    report = get_object_or_404(_reports(request.user), pk=pk)
     return render(request, 'reports/report_preview.html', {
         'selected': report,
         'ctx': build_report_context(report),
@@ -92,8 +101,9 @@ def report_preview(request, pk):
 
 
 # --------------------------------- Download ---------------------------------
+@login_required
 def report_download(request, pk):
-    report = get_object_or_404(_reports(), pk=pk)
+    report = get_object_or_404(_reports(request.user), pk=pk)
     return FileResponse(
         report.pdf_file.open('rb'),
         as_attachment=True,

@@ -15,6 +15,7 @@ from .serializers import *
 from .ocr_service import extract_text
 from .ai_service import extract_label_data
 from .compliance_service import evaluate_inspection_compliance
+from compliance.services import ComplianceError
 from .barcode_services import extract_inspection_barcodes
 from .product_sync import sync_product_from_inspection
 
@@ -569,8 +570,14 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 .get(pk=inspection.pk)
             )
 
-            # Only allow the normal verification-pending state.
-            if inspection.status != Inspection.Status.VERIFICATION_PENDING:
+            # Verification is allowed while pending, and an inspector may also
+            # correct an already verified / completed inspection (re-verification).
+            editable_states = {
+                Inspection.Status.VERIFICATION_PENDING,
+                Inspection.Status.VERIFIED,
+                Inspection.Status.COMPLETED,
+            }
+            if inspection.status not in editable_states:
                 return Response(
                     {
                         "detail": (
@@ -666,6 +673,8 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 "manufacturing_date",
                 "best_before",
                 "expiry_date",
+                "batch_number",
+                "storage_instructions",
                 "barcode",
                 "barcode_type",
                 "ingredients",
@@ -697,16 +706,6 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 .first()
             )
 
-            if verified_data and verified_data.is_verified:
-                return Response(
-                    {
-                        "detail": (
-                            "This inspection has already been verified."
-                        )
-                    },
-                    status=status.HTTP_409_CONFLICT,
-                )
-
             # Copy request data and insert the resolved category.
             verification_data = request.data.copy()
             verification_data["product_category"] = product_category
@@ -728,8 +727,11 @@ class InspectionViewSet(viewsets.ModelViewSet):
             )
 
             inspection.status = Inspection.Status.VERIFIED
+            remarks = request.data.get("inspector_remarks")
+            if isinstance(remarks, str):
+                inspection.remarks = remarks.strip()
             inspection.save(
-                update_fields=["status", "updated_at"]
+                update_fields=["status", "remarks", "updated_at"]
             )
                 
         # Verification transaction has committed successfully.
@@ -794,7 +796,7 @@ class InspectionViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_200_OK,
             )
 
-        except Exception:
+        except Exception as exc:
             logger.exception(
                 "Compliance evaluation failed for inspection %s",
                 inspection.inspection_number,
@@ -820,9 +822,71 @@ class InspectionViewSet(viewsets.ModelViewSet):
                     "compliance_evaluation": {
                         "status": "FAILED",
                         "message": (
-                            "Check the Django server logs for the evaluation error."
+                            str(exc)
+                            if isinstance(exc, ComplianceError)
+                            else "Check the Django server logs for the evaluation error."
                         ),
+                        "can_retry": True,
                     },
                 },
                 status=status.HTTP_200_OK,
             )
+
+    # ================= RETRY COMPLIANCE EVALUATION =================
+
+    @action(detail=True, methods=["post"], url_path="evaluate")
+    def evaluate(self, request, pk=None):
+        """
+        Re-run the compliance evaluation for an inspection that was verified but
+        whose evaluation failed (for example, no rule pack existed for its category).
+        """
+        inspection = self.get_object()
+
+        if inspection.status != Inspection.Status.VERIFIED:
+            return Response(
+                {
+                    "detail": "Only a verified inspection awaiting evaluation can be re-evaluated.",
+                    "inspection_status": inspection.status,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        inspection.status = Inspection.Status.EVALUATING
+        inspection.save(update_fields=["status", "updated_at"])
+
+        try:
+            result = evaluate_inspection_compliance(inspection=inspection, user=request.user)
+        except ComplianceError as exc:
+            inspection.status = Inspection.Status.VERIFIED
+            inspection.save(update_fields=["status", "updated_at"])
+            return Response(
+                {"detail": str(exc), "inspection_status": inspection.status},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+        except Exception:
+            logger.exception("Re-evaluation failed for inspection %s", inspection.inspection_number)
+            inspection.status = Inspection.Status.VERIFIED
+            inspection.save(update_fields=["status", "updated_at"])
+            return Response(
+                {
+                    "detail": "Compliance evaluation could not be completed. Check the server logs.",
+                    "inspection_status": inspection.status,
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        inspection.status = Inspection.Status.COMPLETED
+        inspection.completed_at = timezone.now()
+        inspection.save(update_fields=["status", "completed_at", "updated_at"])
+        return Response(
+            {
+                "detail": "Compliance evaluation completed.",
+                "inspection_status": inspection.status,
+                "compliance_result": {
+                    "id": result.pk,
+                    "overall_status": result.overall_status,
+                    "pack_name": result.pack_name,
+                    "pack_version": result.pack_version,
+                },
+            }
+        )

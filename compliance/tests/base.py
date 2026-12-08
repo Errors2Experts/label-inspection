@@ -13,6 +13,7 @@ GOOD_LABEL = {
     'manufacturing_date': '01/09/2026',
     'expiry_date': '01/03/2027',
     'ingredients': 'Milk fat, common salt',
+    'nutrition_information': {'panel_detected': True, 'values': {'energy': '450 kcal'}},  # R-010: at least one value
     'fssai_license': '10012345678901',
     'manufacturer': 'Demo Dairy Pvt Ltd, Anand, Gujarat 388001',
     'other_declarations': 'Contains milk. Batch No. B123. Consumer care: 1800-000-000. Veg.',

@@ -4,19 +4,21 @@ Numbers for the Dashboard page.
 Everything is limited to what the signed-in user may see (same rule as History):
 Admin - all inspections; Supervisor - Inspectors' inspections and their own; Inspector - only their own.
 
-Compliance outcome comes from the Report record (it stores the result frozen at generation time).
-Inspections that left the inspector's hands but have no final report yet count as "Needs Review".
+Compliance outcome of an inspection = the generated Report's result if there is one, otherwise the
+latest ComplianceResult saved when the inspector verified the label. An inspection that has been
+handed over for checking but has no result yet counts as "Needs Review". Everything else
+(draft, image capture, OCR, ...) is "In progress", so the four groups always add up to the total.
 """
 from collections import Counter
 from datetime import timedelta
 
-from django.db.models import Count, Q
-from django.db.models.functions import TruncDate
+from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models.functions import Coalesce, TruncDate, Upper
 from django.utils import timezone
 
 from accounts.models import Role, User
 from accounts.permissions import scope_by_owner
-from compliance.models import PackStatus, RulePack
+from compliance.models import ComplianceResult, PackStatus, RulePack
 from inspections.models import Inspection
 from products.models import Product
 from reports.models import Report
@@ -28,23 +30,32 @@ RANGES = {'7': 7, '30': 30, '90': 90, 'all': None}
 RANGE_LABELS = [('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('all', 'All time')]
 DEFAULT_RANGE = '30'
 
-# Inspection has left the inspector's hands but has no final report yet.
-# Plain strings (not Inspection.Status.X) so a renamed enum member can't break this.
+# Inspection has left the inspector's hands but has no final result yet.
 REVIEW_STATUSES = ['VERIFICATION_PENDING', 'VERIFIED', 'EVALUATING', 'COMPLETED']
 # Still being worked on by the inspector.
 IN_PROGRESS_STATUSES = ['DRAFT', 'IMAGE_CAPTURE', 'OCR_PROCESSING', 'OCR_COMPLETED', 'AI_PROCESSING',
                         'VERIFICATION_PENDING']
 
-_REVIEW_Q = (Q(report__result=Report.Result.REQUIRES_VERIFICATION)
-             | Q(report__isnull=True, status__in=REVIEW_STATUSES))
+COMPLIANT = Report.Result.COMPLIANT
+NON_COMPLIANT = Report.Result.NON_COMPLIANT
+REQUIRES_VERIFICATION = Report.Result.REQUIRES_VERIFICATION
 
-# Report.result -> (label, css class)
-_REPORT_BADGES = {
-    Report.Result.COMPLIANT: ('Compliant', 'compliant'),
-    Report.Result.NON_COMPLIANT: ('Non-Compliant', 'non_compliant'),
-    Report.Result.REQUIRES_VERIFICATION: ('Review', 'review'),
+_REVIEW_Q = (Q(outcome=REQUIRES_VERIFICATION)
+             | Q(outcome__isnull=True, status__in=REVIEW_STATUSES))
+
+_BADGES = {
+    COMPLIANT: ('Compliant', 'compliant'),
+    NON_COMPLIANT: ('Non-Compliant', 'non_compliant'),
+    REQUIRES_VERIFICATION: ('Review', 'review'),
     Report.Result.NOT_APPLICABLE: ('Not Applicable', 'neutral'),
 }
+
+
+def _with_outcome(queryset):
+    """Add `outcome`: report result, else the latest saved compliance evaluation (upper-cased)."""
+    latest = (ComplianceResult.objects.filter(inspection=OuterRef('pk'))
+              .order_by('-evaluated_at', '-id').values('overall_status')[:1])
+    return queryset.annotate(outcome=Coalesce('report__result', Upper(Subquery(latest))))
 
 
 def normalise_range(value):
@@ -57,9 +68,9 @@ def _person(first, last, username):
 
 def _badge(inspection):
     """(label, css class) for one inspection row."""
-    report = getattr(inspection, 'report', None)  # None when no report exists
-    if report is not None:
-        return _REPORT_BADGES.get(report.result, ('Review', 'review'))
+    outcome = getattr(inspection, 'outcome', None)
+    if outcome:
+        return _BADGES.get(outcome, ('Review', 'review'))
     if inspection.status in REVIEW_STATUSES:
         return 'Review', 'review'
     return inspection.get_status_display(), 'neutral'
@@ -81,7 +92,7 @@ def _row(inspection, show_inspector):
 
 
 def _rows(queryset, limit, show_inspector):
-    qs = queryset.select_related('product', 'report', 'inspector')[:limit]
+    qs = queryset.select_related('product', 'inspector')[:limit]
     return [_row(i, show_inspector) for i in qs]
 
 
@@ -107,9 +118,9 @@ def _per_inspector(inspections, limit=8):
 
 def _by_category(inspections, limit=6):
     """Share of inspections that passed, per product category (only inspections with a final result)."""
-    decided = inspections.filter(report__result__in=[Report.Result.COMPLIANT, Report.Result.NON_COMPLIANT])
+    decided = inspections.filter(outcome__in=[COMPLIANT, NON_COMPLIANT])
     rows = (decided.values('product__category')
-            .annotate(total=Count('id'), ok=Count('id', filter=Q(report__result=Report.Result.COMPLIANT)))
+            .annotate(total=Count('id'), ok=Count('id', filter=Q(outcome=COMPLIANT)))
             .order_by('-total')[:limit])
     return [{'name': r['product__category'] or 'Uncategorised', 'total': r['total'],
              'rate': pct(r['ok'], r['total'])} for r in rows]
@@ -122,7 +133,7 @@ def get_dashboard_data(user, range_key=DEFAULT_RANGE, recent_limit=5, violation_
     today = timezone.localdate()
     week_ago = now - timedelta(days=7)
 
-    visible = scope_by_owner(Inspection.objects.all(), user, 'inspector')
+    visible = _with_outcome(scope_by_owner(Inspection.objects.all(), user, 'inspector'))
     inspections = visible.filter(created_at__gte=now - timedelta(days=days)) if days else visible
     is_admin, is_supervisor = user.role == Role.ADMIN, user.role == Role.SUPERVISOR
     is_inspector = not (is_admin or is_supervisor)
@@ -130,8 +141,8 @@ def get_dashboard_data(user, range_key=DEFAULT_RANGE, recent_limit=5, violation_
 
     agg = inspections.aggregate(
         total=Count('id'),
-        compliant=Count('id', filter=Q(report__result=Report.Result.COMPLIANT)),
-        non_compliant=Count('id', filter=Q(report__result=Report.Result.NON_COMPLIANT)),
+        compliant=Count('id', filter=Q(outcome=COMPLIANT)),
+        non_compliant=Count('id', filter=Q(outcome=NON_COMPLIANT)),
         review=Count('id', filter=_REVIEW_Q),
     )
     total = agg['total']
@@ -193,7 +204,7 @@ def get_dashboard_data(user, range_key=DEFAULT_RANGE, recent_limit=5, violation_
 
     if is_supervisor:
         data['recent_non_compliant'] = _rows(
-            inspections.filter(report__result=Report.Result.NON_COMPLIANT).order_by('-created_at'), 5, True)
+            inspections.filter(outcome=NON_COMPLIANT).order_by('-created_at'), 5, True)
 
     if is_admin:
         month_start = timezone.localtime(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)

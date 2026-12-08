@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}New Inspection{% endblock %}
-{% block heading %}New Inspection{% endblock %}
-{% block actions %}<a href="#" class="btn secondary btn-cancel">Cancel</a>{% endblock %}
+{% block title %}New Inspection | LabelInspect{% endblock %}
 
 {% block inspection_nav_active %}active{% endblock %}
 
@@ -17,6 +15,19 @@
 {% block content %}
 
 <div class="inspection-page">
+
+<!-- ==========================================
+     PAGE HEADER
+=========================================== -->
+<div class="inspection-page-header">
+    <h1>New Inspection</h1>
+
+    <a href="#"
+       class="btn-cancel">
+        Cancel
+    </a>
+</div>
+
 
 <!-- ==========================================
      FIVE-STEP INSPECTION WORKFLOW
@@ -587,10 +598,9 @@
             <h3>Next Step</h3>
 
             <p>
-                Compliance evaluation will be connected when the
-                Compliance module and its API are available.
-                Inspector verification alone does not indicate
-                that a product is compliant or non-compliant.
+                Compliance is evaluated automatically after verification.
+                The result will appear here. If anything in the label data
+                needs correcting, use Back to Verification and re-submit.
             </p>
         </div>
 
@@ -601,6 +611,15 @@
                 data-previous="4"
             >
                 Back to Verification
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-secondary"
+                id="retryEvaluation"
+                hidden
+            >
+                Retry Evaluation
             </button>
 
             <button

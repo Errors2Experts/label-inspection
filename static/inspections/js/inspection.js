@@ -74,6 +74,8 @@
         resultInspectionStatus: $("#resultInspectionStatus"),
         resultImageCount: $("#resultImageCount"),
         resultOutput: $("#resultOutput"),
+        retryEvaluation: $("#retryEvaluation"),
+        inspectorRemarks: $("#inspectorRemarks"),
         finishInspection: $("#finishInspection")
     };
 
@@ -193,6 +195,16 @@
             name: "expiry_date",
             label: "Expiry Date",
             type: "text"
+        },
+        {
+            name: "batch_number",
+            label: "Batch / Lot Number",
+            type: "text"
+        },
+        {
+            name: "storage_instructions",
+            label: "Storage Instructions",
+            type: "textarea"
         },
         {
             name: "ingredients",
@@ -1073,6 +1085,8 @@
             ],
             best_before: ["best_before", "best_before_period"],
             expiry_date: ["expiry_date", "expiration_date", "use_by"],
+            batch_number: ["batch_number", "batch_no", "batch", "lot_number", "lot_no", "lot"],
+            storage_instructions: ["storage_instructions", "storage", "storage_conditions"],
             ingredients: ["ingredients", "ingredient_list"],
             fssai_license: [
                 "fssai_license",
@@ -1830,6 +1844,11 @@
         payload.nutrition_information = nutritionInformation;
 
 
+        // Inspector remarks are saved on the inspection itself.
+        payload.inspector_remarks = elements.inspectorRemarks
+            ? elements.inspectorRemarks.value.trim()
+            : "";
+
         if (Object.keys(payload).length === 0) {
             showError(
                 "Enter or confirm at least one label field before submitting verification."
@@ -1858,9 +1877,22 @@
 
             if (!resultId) {
                 if (result.compliance_evaluation?.status === "FAILED") {
-                    throw new Error(
-                        "Verification was saved, but compliance evaluation failed. Please check the server logs."
+                    // Verification is saved; let the inspector retry the evaluation from Step 5.
+                    state.verifiedData = result.verified_data || null;
+                    state.verificationCompleted = true;
+                    state.complianceResult = null;
+                    state.inspectionStatus =
+                        result.inspection_status || "VERIFIED";
+                    updateInspectionContext();
+                    showEvaluationFailed(
+                        result.compliance_evaluation.message
                     );
+                    enableStep(5);
+                    goToStep(5);
+                    showError(
+                        "Verification was saved, but compliance evaluation failed. You can retry it on this page."
+                    );
+                    return;
                 }
 
                 throw new Error("Compliance result ID was not returned by the server.");
@@ -1908,6 +1940,10 @@
                     String(state.uploadedImages.length);
             }
 
+            if (elements.retryEvaluation) {
+                elements.retryEvaluation.hidden = true;
+            }
+
             if (elements.resultOutput) {
                 renderComplianceResult(state.complianceResult);
             }
@@ -1926,6 +1962,9 @@
         } finally {
             state.busy = false;
             setButtonLoading(elements.submitVerification, false);
+            if (state.verificationCompleted && elements.submitVerification) {
+                elements.submitVerification.textContent = "Re-submit Verification";
+            }
         }
     }
 
@@ -1936,6 +1975,95 @@
     // -----------------------------------------------------
 
     
+    function showEvaluationFailed(message) {
+        if (elements.verificationStatus) {
+            elements.verificationStatus.textContent = "Verified";
+        }
+        if (elements.resultHeading) {
+            elements.resultHeading.textContent =
+                "Verified - Compliance Not Evaluated";
+        }
+        if (elements.resultDescription) {
+            elements.resultDescription.textContent =
+                message ||
+                "Verification was saved, but compliance evaluation could not be completed.";
+        }
+        if (elements.resultInspectionStatus) {
+            elements.resultInspectionStatus.textContent =
+                state.inspectionStatus;
+        }
+        if (elements.resultImageCount) {
+            elements.resultImageCount.textContent =
+                String(state.uploadedImages.length);
+        }
+        if (elements.resultOutput) {
+            elements.resultOutput.replaceChildren();
+            const note = document.createElement("p");
+            note.textContent =
+                "Your verified data is saved. Click Retry Evaluation after the problem " +
+                "(for example a missing rule pack) is fixed.";
+            elements.resultOutput.appendChild(note);
+        }
+        if (elements.retryEvaluation) {
+            elements.retryEvaluation.hidden = false;
+        }
+    }
+
+    async function retryEvaluation() {
+        if (state.busy || !state.inspectionId) return;
+
+        state.busy = true;
+        setButtonLoading(
+            elements.retryEvaluation,
+            true,
+            "Evaluating..."
+        );
+
+        try {
+            const result = await apiRequest(
+                `${API_BASE}${state.inspectionId}/evaluate/`,
+                { method: "POST" }
+            );
+
+            const resultId = result.compliance_result?.id;
+            if (!resultId) {
+                throw new Error("Compliance result ID was not returned by the server.");
+            }
+
+            state.complianceResultId = resultId;
+            state.complianceResult = await apiRequest(
+                `${COMPLIANCE_API_BASE}${resultId}/`,
+                { method: "GET" }
+            );
+            state.inspectionStatus =
+                result.inspection_status || "COMPLETED";
+            updateInspectionContext();
+
+            if (elements.resultHeading) {
+                elements.resultHeading.textContent = "Verification Submitted";
+            }
+            if (elements.resultDescription) {
+                elements.resultDescription.textContent =
+                    result.detail || "Compliance evaluation completed.";
+            }
+            if (elements.resultInspectionStatus) {
+                elements.resultInspectionStatus.textContent =
+                    state.inspectionStatus;
+            }
+            if (elements.retryEvaluation) {
+                elements.retryEvaluation.hidden = true;
+            }
+            renderComplianceResult(state.complianceResult);
+            showSuccess("Compliance evaluation completed.");
+        } catch (error) {
+            console.error("Retry evaluation failed:", error);
+            showError(error.message);
+        } finally {
+            state.busy = false;
+            setButtonLoading(elements.retryEvaluation, false);
+        }
+    }
+
     function finishInspection() {
         if (!state.verificationCompleted) {
             showError(
@@ -2091,6 +2219,12 @@
             event.preventDefault();
             cancelInspection();
         });
+
+        // Retry compliance evaluation
+        elements.retryEvaluation?.addEventListener(
+            "click",
+            retryEvaluation
+        );
 
         // Finish
         elements.finishInspection.addEventListener(

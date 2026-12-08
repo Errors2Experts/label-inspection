@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from . import crypto
 from .models import Role
 from .permissions import IsAdmin
 from .serializers import (
@@ -24,7 +25,6 @@ from .serializers import (
     UserCreateSerializer,
     UserSerializer,
 )
-from .crypto import decrypt
 
 User = get_user_model()
 logger = logging.getLogger('lip.accounts')
@@ -159,27 +159,28 @@ class UserViewSet(viewsets.ModelViewSet):
 
         Replaces the old e-mailed reset link: the admin tells the person the new password in person.
         """
-        user = self.get_object()
+        user = self.get_object()  # the user whose password is being set (NOT request.user)
         ser = SetPasswordSerializer(data=request.data, context={'target': user})
         ser.is_valid(raise_exception=True)
-        user.set_password(ser.validated_data['new_password'])
+        new_password = ser.validated_data['new_password']
+        user.set_password(new_password)  # hashed copy used for login
+        user.password_enc = crypto.encrypt(new_password)  # reversible copy so the admin can view it
         user.save(update_fields=['password', 'password_enc', 'updated_at'])
-        request.user.save(update_fields=['password', 'password_enc', 'updated_at'])
-        user.save(update_fields=['password', 'updated_at'])
         if user.pk == request.user.pk:
             update_session_auth_hash(request, user)  # an admin changing their own password stays signed in
         logger.info('Password set by admin user=%s by=%s', user.username, request.user.username)
         return Response({'detail': f'Password updated for {user.username}.'})
-    
+
     @action(detail=True, methods=['post'], url_path='reveal-password')
     def reveal_password(self, request, pk=None):
         """POST /api/users/<id>/reveal-password/ - Admin views a user's current password."""
         user = self.get_object()
         logger.warning('Password viewed user=%s by=%s', user.username, request.user.username)
-        plain = decrypt(user.password_enc) if user.password_enc else None
+        plain = crypto.decrypt(user.password_enc) if user.password_enc else None
         response = Response({'password': plain})
         response['Cache-Control'] = 'no-store'
         return response
+
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
         user = self.get_object()
@@ -221,11 +222,12 @@ class ChangePasswordView(APIView):
     def post(self, request):
         ser = ChangePasswordSerializer(data=request.data, context={'request': request})
         ser.is_valid(raise_exception=True)
-        request.user.set_password(ser.validated_data['new_password'])
+        user = request.user
+        new_password = ser.validated_data['new_password']
+        user.set_password(new_password)
+        user.password_enc = crypto.encrypt(new_password)  # keep the admin-viewable copy in step
         user.save(update_fields=['password', 'password_enc', 'updated_at'])
-        request.user.save(update_fields=['password', 'password_enc', 'updated_at'])
-        request.user.save(update_fields=['password', 'updated_at'])
-        update_session_auth_hash(request, request.user)  # keep this session logged in
+        update_session_auth_hash(request, user)  # keep this session logged in
         return Response({'detail': 'Password changed.'})
 
 

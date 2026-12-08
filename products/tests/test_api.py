@@ -293,6 +293,6 @@ class CategoryListTests(CatalogueTestCase):
         Product.objects.create(name='B', category='Dairy')
         Product.objects.create(name='C', category='Biscuits')
         Product.objects.create(name='D', category='')
-        self.assertEqual(self.client.get('/api/products/categories/').status_code, 403)
+        self.assertEqual(self.client.get(reverse('product-categories')).status_code, 403)
         self.login_as(self.inspector)
-        self.assertEqual(self.client.get('/api/products/categories/').json(), ['Biscuits', 'Dairy'])
+        self.assertEqual(self.client.get(reverse('product-categories')).json(), ['Biscuits', 'Dairy'])
