@@ -142,18 +142,6 @@ class InspectionSerializer(serializers.ModelSerializer):
         help_text="Set true to start an inspection without a catalogue product.",
     )
 
-    def validate(self, attrs):
-        # A new inspection needs a product, or must be explicitly image-only.
-        if self.instance is None and not attrs.get('product') and not attrs.get('image_only'):
-            raise serializers.ValidationError(
-                {'product': 'Select a product, or mark the inspection as image-only.'}
-            )
-        return attrs
-
-    def create(self, validated_data):
-        validated_data.pop('image_only', None)
-        return super().create(validated_data)
-
     class Meta:
         model = Inspection
         fields = [
@@ -194,13 +182,19 @@ class InspectionSerializer(serializers.ModelSerializer):
 
         validated_data["inspection_number"] = inspection_number
 
+        # image_only is an API flag, not a model field.
+        validated_data.pop("image_only", None)
+
         return super().create(validated_data)
 
     def validate(self, attrs):
-        # instance = getattr(self, 'instance', None)
-
-        # if instance is None and not attrs.get("product"):
-        #     raise serializers.ValidationError({
-        #         'Product': 'A product must be associated with the inspection.'
-        #     })
+        # A new inspection needs a product, or must be explicitly image-only.
+        if (
+            self.instance is None
+            and not attrs.get("product")
+            and not attrs.get("image_only")
+        ):
+            raise serializers.ValidationError({
+                "product": "Select a product, or mark the inspection as image-only."
+            })
         return attrs
