@@ -141,6 +141,52 @@
             ]
         },
         {
+            name: "product_type",
+            label: "Product Type",
+            type: "select",
+            placeholder: "Select Product Type",
+            options: [
+                { value: "FOOD", label: "Food" },
+                { value: "NON_FOOD", label: "Non-Food" }
+            ]
+        },
+        // Legal Metrology declarations
+        {
+            name: "common_generic_name",
+            label: "Common / Generic Name",
+            type: "text"
+        },
+        {
+            name: "unit_sale_price",
+            label: "Unit Sale Price",
+            type: "text"
+        },
+        {
+            name: "consumer_care_details",
+            label: "Consumer Care Details",
+            type: "textarea"
+        },
+        {
+            name: "country_of_origin",
+            label: "Country of Origin",
+            type: "text"
+        },
+        {
+            name: "packing_date",
+            label: "Packing Date",
+            type: "text"
+        },
+        {
+            name: "month_year_import",
+            label: "Month and Year of Import",
+            type: "text"
+        },
+        {
+            name: "import_date",
+            label: "Import Date",
+            type: "text"
+        },
+        {
             name: "veg_non_veg",
             label: "Veg / Non-Veg Symbol",
             type: "select",
@@ -1149,6 +1195,7 @@
     }
 
     
+
     function createVerificationField(definition, value) {
         const wrapper = document.createElement("div");
         wrapper.className = "form-group verification-field";
@@ -1162,22 +1209,19 @@
         if (definition.type === "select") {
             input = document.createElement("select");
 
-            // Default placeholder
+            // Configurable placeholder
             const placeholder = document.createElement("option");
             placeholder.value = "";
-            placeholder.textContent = "Select Product Category";
+            placeholder.textContent =
+                definition.placeholder || "Select an option";
             placeholder.disabled = true;
             placeholder.selected = !value;
 
             input.appendChild(placeholder);
 
-            // Add all available categories
-            // Add available options
             definition.options.forEach(item => {
                 const option = document.createElement("option");
 
-                // Support both simple string options and
-                // objects containing value and label.
                 const optionValue =
                     typeof item === "string" ? item : item.value;
 
@@ -1194,7 +1238,6 @@
                 input.appendChild(option);
             });
 
-            // Category is mandatory
             input.required = true;
 
         } else if (definition.type === "textarea") {

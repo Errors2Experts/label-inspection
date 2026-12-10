@@ -85,6 +85,14 @@ class VerifiedDataSerializer(serializers.ModelSerializer):
             'product_name',
             'brand',
             "product_category",
+            "product_type",
+            "common_generic_name",
+            "unit_sale_price",
+            "consumer_care_details",
+            "country_of_origin",
+            "packing_date",
+            "month_year_import",
+            "import_date",
             "veg_non_veg",
             'mrp',
             'net_quantity',
@@ -135,6 +143,22 @@ class InspectionSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
+<<<<<<< Updated upstream
+=======
+    image_only = serializers.BooleanField(
+        write_only=True, required=False, default=False,
+        help_text="Set true to start an inspection without a catalogue product.",
+    )
+
+    def validate(self, attrs):
+        # A new inspection needs a product, or must be explicitly image-only.
+        if self.instance is None and not attrs.get('product') and not attrs.get('image_only'):
+            raise serializers.ValidationError(
+                {'product': 'Select a product, or mark the inspection as image-only.'}
+            )
+        return attrs
+
+>>>>>>> Stashed changes
 
     class Meta:
         model = Inspection
@@ -168,7 +192,13 @@ class InspectionSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
+        # Remove the serializer-only field.
+        # It does not exist in the Inspection model.
+        validated_data.pop('image_only', None)
+
+        # Generate inspection number.
         timestamp = timezone.now().strftime('%Y%m%d')
+
         inspection_number = (
             f"INSP-{timestamp}-{uuid.uuid4().hex[:8].upper()}"
         )
@@ -177,11 +207,4 @@ class InspectionSerializer(serializers.ModelSerializer):
 
         return super().create(validated_data)
 
-    def validate(self, attrs):
-        # instance = getattr(self, 'instance', None)
-
-        # if instance is None and not attrs.get("product"):
-        #     raise serializers.ValidationError({
-        #         'Product': 'A product must be associated with the inspection.'
-        #     })
-        return attrs
+   

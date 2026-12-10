@@ -204,6 +204,63 @@ class VerifiedInspectionData(models.Model):
     product_name = models.CharField(max_length=255, blank=True)
     brand = models.CharField(max_length=255, blank=True)
     product_category = models.CharField(max_length=150,blank=True,help_text="Product category used for compliance evaluation.")
+    product_type = models.CharField(
+        max_length=20,
+        choices=[
+            ("FOOD", "Food"),
+            ("NON_FOOD", "Non-Food"),
+        ],
+        blank=True,
+        default="",
+        help_text="Determines whether FSSAI compliance rules apply.",
+    )
+
+
+    # -------------------------------------------------
+    # LEGAL METROLOGY - ADDITIONAL DECLARATIONS
+    # -------------------------------------------------
+
+    common_generic_name = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Common or generic name of the commodity declared on the package.",
+    )
+
+    unit_sale_price = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Unit sale price declared on the package, where applicable.",
+    )
+
+    consumer_care_details = models.TextField(
+        blank=True,
+        help_text="Consumer care details such as name, address, phone number and email.",
+    )
+
+    country_of_origin = models.CharField(
+        max_length=150,
+        blank=True,
+        help_text="Country of origin declared for imported commodities.",
+    )
+
+    packing_date = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Month and year or date of packing, as declared on the package.",
+    )
+
+    month_year_import = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Month and year of import, where applicable.",
+    )
+
+    import_date = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text="Import date declared on the package, where applicable.",
+    )
+
     veg_non_veg = models.CharField(
         max_length=20,
         choices=[

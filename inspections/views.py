@@ -655,9 +655,32 @@ class InspectionViewSet(viewsets.ModelViewSet):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            
+            existing = VerifiedInspectionData.objects.filter(
+                inspection=inspection
+            ).first()
+            
+            product_type = (
+                request.data.get("product_type")
+                or (existing.product_type if existing else "")
+            )
+
+            if product_type not in ["FOOD", "NON_FOOD"]:
+                return Response(
+                    {"detail": "Please select whether this is a Food or Non-Food product."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             # Prevent an empty submission from being marked verified.
             editable_fields = {
                 "product_name",
+                "product_type",
+                "common_generic_name",
+                "unit_sale_price",
+                "consumer_care_details",
+                "country_of_origin",
+                "packing_date",
+                "month_year_import",
+                "import_date",
                 "brand",
                 "mrp",
                 "veg_non_veg",

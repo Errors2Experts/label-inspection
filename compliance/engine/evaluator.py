@@ -25,22 +25,37 @@ NOT_APPLICABLE = 'not_applicable'
 OUTCOMES = (COMPLIANT, NON_COMPLIANT, REQUIRES_VERIFICATION, NOT_APPLICABLE)
 
 # Fields of VerifiedInspectionData (FDS 11.4) that rules may read.
+
 DATA_FIELDS = {
-    'product_name': 'Name of food',
+    # Common product information
+    'product_name': 'Product name',
     'brand': 'Brand',
-    'mrp': 'MRP',
+    'mrp': 'Maximum Retail Price',
     'net_quantity': 'Net quantity',
-    'manufacturing_date': 'Date of manufacture / packing',
+    'manufacturing_date': 'Date of manufacture',
     'best_before': 'Best before date',
     'expiry_date': 'Expiry / use-by date',
+
+    # Legal Metrology declarations
+    'common_generic_name': 'Common / generic name',
+    'unit_sale_price': 'Unit sale price',
+    'consumer_care_details': 'Consumer care details',
+    'country_of_origin': 'Country of origin',
+    'packing_date': 'Date of packing',
+    'month_year_import': 'Month and year of import',
+    'import_date': 'Date of import',
+
+    # Food-related information
     'ingredients': 'List of ingredients',
     'nutrition_information': 'Nutritional information',
     'fssai_license': 'FSSAI licence number',
+    'veg_non_veg': 'Veg / non-veg symbol',
+
+    # Manufacturer and other declarations
     'manufacturer': 'Manufacturer details',
     'packer': 'Packer details',
     'importer': 'Importer details',
     'other_declarations': 'Other declarations',
-    'veg_non_veg': 'Veg / non-veg symbol',
 }
 
 MAX_TEXT = 5000  # cap on text a rule examines (guards against pathological regex input)
