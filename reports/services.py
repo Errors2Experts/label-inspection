@@ -126,6 +126,8 @@ def build_report_context(report):
         ]
         for label, value in (
             ('Expiry Date', verified.expiry_date),
+            ('Batch / Lot No', verified.batch_number),
+            ('Storage', verified.storage_instructions),
             ('Packer', verified.packer),
             ('Importer', verified.importer),
             ('Other Declarations', verified.other_declarations),

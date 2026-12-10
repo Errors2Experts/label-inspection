@@ -17,6 +17,8 @@ LABEL_FIELDS = [
     "manufacturing_date",
     "best_before",
     "expiry_date",
+    "batch_number",
+    "storage_instructions",
     "ingredients",
     "fssai_license",
     "manufacturer",

@@ -10,8 +10,16 @@
 {% block nav_history %}active{% endblock %}
 
 {% block actions %}
-<a href="{% url 'history_evidence' %}" class="btn">Back to History</a>
-<a href="#" class="btn btn-primary">Download Report</a>
+<a href="{% url 'history_evidence' %}" class="btn" onclick="if (document.referrer.indexOf('/history/') !== -1 && history.length > 1) { history.back(); return false; }">Back to History</a>
+{% if inspection.report %}
+<a href="{% url 'reports:report_preview' inspection.report.pk %}" class="btn btn-primary">View Report</a>
+<a href="{% url 'reports:report_download' inspection.report.pk %}" class="btn btn-primary">Download Report</a>
+{% elif inspection.status == "COMPLETED" %}
+<form method="post" action="{% url 'reports:report_generate' inspection.pk %}" style="display:inline">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">Generate Report</button>
+</form>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -28,7 +36,7 @@
                     {% elif inspection.product %}
                         {{ inspection.product.name|default:"Unknown product" }}
                     {% else %}
-                        Unknown product
+                        Image-only inspection
                     {% endif %}
                 {% endwith %}
             </div>
@@ -96,10 +104,10 @@
                 <dt>Name</dt>
                 <dd>
                     {% with v=inspection.verified_data %}
-                        {% if v and v.product_name %}
+                        {% if inspection.product %}
+                            <a href="{% url 'page-product-detail' inspection.product.pk %}">{% if v and v.product_name %}{{ v.product_name }}{% else %}{{ inspection.product.name|default:"-" }}{% endif %}</a>
+                        {% elif v and v.product_name %}
                             {{ v.product_name }}
-                        {% elif inspection.product %}
-                            {{ inspection.product.name|default:"-" }}
                         {% else %}
                             -
                         {% endif %}
@@ -187,6 +195,16 @@
                 </div>
 
                 <div>
+                    <dt>Batch / lot no.</dt>
+                    <dd>{{ v.batch_number|default:"-" }}</dd>
+                </div>
+
+                <div>
+                    <dt>Storage instructions</dt>
+                    <dd>{{ v.storage_instructions|default:"-" }}</dd>
+                </div>
+
+                <div>
                     <dt>FSSAI licence</dt>
                     <dd>{{ v.fssai_license|default:"-" }}</dd>
                 </div>
@@ -206,6 +224,15 @@
                 <div class="text-field">
                     <div class="text-label">Ingredients</div>
                     <p>{{ v.ingredients|linebreaksbr }}</p>
+                </div>
+            {% endif %}
+
+            {% if nutrition %}
+                <div class="text-field">
+                    <div class="text-label">Nutrition information</div>
+                    <dl class="info-list two-col">
+                        {% for label, value in nutrition %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+                    </dl>
                 </div>
             {% endif %}
 
@@ -243,6 +270,58 @@
     {% endwith %}
 </div>
 
+<!-- Compliance result -->
+<div class="card">
+    <h2 class="card-title">Compliance result</h2>
+    {% if compliance %}
+        <p>
+            {% include "partials/outcome_badge.html" with outcome=compliance.overall_status %}
+            &nbsp;{{ compliance.compliant_count }} compliant ·
+            {{ compliance.non_compliant_count }} non-compliant ·
+            {{ compliance.verification_count }} need review ·
+            {{ compliance.not_applicable_count }} not applicable
+            <span class="muted"> — {{ compliance.pack_name }} v{{ compliance.pack_version }}, {{ compliance.evaluated_at|date:"d M Y, h:i A" }}</span>
+        </p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Rule</th><th>Title</th><th>Outcome</th><th>Detail</th></tr></thead>
+                <tbody>
+                {% for e in evaluations %}
+                    <tr>
+                        <td><strong>{{ e.rule_code }}</strong></td>
+                        <td>{{ e.rule_title }}</td>
+                        <td>{% include "partials/outcome_badge.html" with outcome=e.outcome %}</td>
+                        <td>{{ e.detail|default:"-" }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% elif inspection.status == "VERIFIED" %}
+        <p class="muted">Verified - compliance evaluation is pending. Open the inspection and use Retry Evaluation.</p>
+    {% else %}
+        <p class="muted">Compliance has not been evaluated yet.</p>
+    {% endif %}
+</div>
+
+{% if ai_data %}
+<div class="card">
+    <h2 class="card-title">AI extracted data</h2>
+    <dl class="info-list two-col">
+        {% for label, value in ai_data %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+    </dl>
+</div>
+{% endif %}
+
+{% if ocr_items %}
+<div class="card">
+    <h2 class="card-title">OCR text</h2>
+    {% for label, text in ocr_items %}
+        <div class="text-field"><div class="text-label">{{ label }} image</div><p>{{ text|linebreaksbr }}</p></div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <!-- Inspector remarks -->
 {% if inspection.remarks %}
 <div class="card">
@@ -258,7 +337,7 @@
     <div class="evidence-grid">
         {% for img in inspection.images.all %}
             <a href="{{ img.image.url }}" target="_blank" class="evidence-item">
-                <img src="{{ img.image.url }}" alt="{{ img.get_image_type_display }} image">
+                <img src="{{ img.image.url }}" alt="{{ img.get_image_type_display }} image" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'muted',textContent:'Image file not found'}))">
                 <span class="evidence-caption">{{ img.get_image_type_display }}</span>
             </a>
         {% empty %}

@@ -91,6 +91,8 @@ class VerifiedDataSerializer(serializers.ModelSerializer):
             'manufacturing_date',
             'best_before',
             'expiry_date',
+            'batch_number',
+            'storage_instructions',
             'barcode',
             'barcode_type',
             'ingredients',
@@ -135,6 +137,22 @@ class InspectionSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
+    image_only = serializers.BooleanField(
+        write_only=True, required=False, default=False,
+        help_text="Set true to start an inspection without a catalogue product.",
+    )
+
+    def validate(self, attrs):
+        # A new inspection needs a product, or must be explicitly image-only.
+        if self.instance is None and not attrs.get('product') and not attrs.get('image_only'):
+            raise serializers.ValidationError(
+                {'product': 'Select a product, or mark the inspection as image-only.'}
+            )
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('image_only', None)
+        return super().create(validated_data)
 
     class Meta:
         model = Inspection
@@ -143,6 +161,7 @@ class InspectionSerializer(serializers.ModelSerializer):
             'inspection_number',
             'inspector',
             'product',
+            'image_only',
             'status',
             'remarks',
             'started_at',

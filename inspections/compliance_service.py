@@ -62,6 +62,23 @@ def evaluate_inspection_compliance(inspection, user=None):
 
     cleaned_data = clean_data(raw_data)
 
+    # The batch / lot number has its own field on the verification page. The batch rule (R-008)
+    # looks for "batch" / "lot" in the declarations, so include it there for the evaluation.
+    batch_number = (getattr(verified_data, "batch_number", "") or "").strip()
+    if batch_number:
+        declarations = cleaned_data.get("other_declarations", "")
+        cleaned_data["other_declarations"] = (
+            f"Batch No: {batch_number}. {declarations}"
+        ).strip()
+
+    # Same for the storage instructions (rule R-017 looks for words like "store" / "keep in").
+    storage = (getattr(verified_data, "storage_instructions", "") or "").strip()
+    if storage:
+        declarations = cleaned_data.get("other_declarations", "")
+        cleaned_data["other_declarations"] = (
+            f"Store: {storage}. {declarations}"
+        ).strip()
+
     # 5. Execute the existing Compliance evaluator.
     result = evaluate(
         data=cleaned_data,

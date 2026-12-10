@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}New Inspection | LabelInspect{% endblock %}
+{% block title %}New Inspection{% endblock %}
 
 {% block inspection_nav_active %}active{% endblock %}
 
@@ -238,9 +238,13 @@
                 Select one or more images from your device.
             </p>
 
-            <label for="images" class="btn btn-secondary">
+            <label for="images" class="btn btn-secondary" id="chooseImagesLabel" tabindex="0" role="button">
                 Choose Images
             </label>
+
+            <button type="button" class="btn btn-secondary" id="openCamera">
+                Use Camera
+            </button>
 
             <input
                 type="file"
@@ -255,6 +259,23 @@
                 Maximum file size: 10 MB per image.
                 Use clear, readable label photographs.
             </small>
+        </div>
+
+        <div id="cameraModal" class="camera-modal" hidden role="dialog" aria-modal="true" aria-label="Capture label image">
+            <div class="camera-dialog">
+                <div class="camera-header">
+                    <strong>Capture label image</strong>
+                    <button type="button" class="btn btn-sm" id="closeCamera" aria-label="Close camera">Close</button>
+                </div>
+                <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+                <canvas id="cameraCanvas" hidden></canvas>
+                <p class="field-help" id="cameraHint">Point the camera at the label and tap Capture. You can take up to 4 photos.</p>
+                <div class="camera-actions">
+                    <button type="button" class="btn btn-secondary" id="switchCamera" hidden>Switch Camera</button>
+                    <button type="button" class="btn btn-primary" id="captureImage">Capture</button>
+                    <button type="button" class="btn" id="doneCamera">Done</button>
+                </div>
+            </div>
         </div>
 
         <div
@@ -372,6 +393,8 @@
             </div>
 
         </div>
+
+        <ul id="imageStatusList" class="image-status-list" aria-label="Per-image status" hidden></ul>
 
         <div class="extraction-output-section">
             <h3>Extraction Preview</h3>

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{% static 'reports/css/reports.css' %}">
 {% endblock %}
 {% block title %}History &amp; Evidence{% endblock %}
+{% block page_title %}History &amp; Evidence{% endblock %}
 {% block heading %}History &amp; Evidence{% endblock %}
 {% block nav_history %}active{% endblock %}
 
@@ -22,7 +23,15 @@
     {% endfor %}
   </select>
 
-  <input type="date" name="date" class="input" value="{{ request.GET.date }}">
+  <select name="result" class="select">
+    <option value="">All Results</option>
+    {% for value, label in result_choices %}
+      <option value="{{ value }}" {% if request.GET.result == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <input type="date" name="date" class="input" value="{{ request.GET.date }}" title="From date">
+  <input type="date" name="date_to" class="input" value="{{ request.GET.date_to }}" title="To date">
 
   <button type="submit" class="btn btn-primary">Filter</button>
   <a href="{{ request.path }}" class="btn">Reset</a>
@@ -39,6 +48,7 @@
           <th>Barcode</th>
           <th>Inspector</th>
           <th>Status</th>
+          <th>Compliance</th>
           <th>Date</th>
           <th>Actions</th>
         </tr>
@@ -51,39 +61,30 @@
           <td>{{ ins.verified_data.barcode|default:"-" }}</td>
           <td>{{ ins.inspector.get_full_name|default:ins.inspector.username }}</td>
           <td>{% include "partials/status_badge.html" with status=ins.status label=ins.get_status_display %}</td>
+          <td>{% with r=ins.compliance_results.all|first %}{% if r %}{% include "partials/outcome_badge.html" with outcome=r.overall_status %}{% else %}<span class="muted">-</span>{% endif %}{% endwith %}</td>
           <td>{{ ins.created_at|date:"d M Y" }}</td>
           <td class="actions">
             <a href="{% url 'inspection_detail' ins.id %}" class="btn btn-sm">View</a>
-            <a href="#" class="btn btn-sm">Report</a>
+            {% if ins.report %}
+              <a href="{% url 'reports:report_preview' ins.report.pk %}" class="btn btn-sm">Report</a>
+            {% elif ins.status == "COMPLETED" %}
+              <form method="post" action="{% url 'reports:report_generate' ins.pk %}" style="display:inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm" title="Generate the report and open it">Report</button>
+              </form>
+            {% endif %}
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="7" class="empty">No inspections found. Try changing the filters.</td>
+          <td colspan="8" class="empty">No inspections found. Try changing the filters.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-
-  {% if page_obj.paginator.num_pages > 1 %}
-  <nav class="pagination" aria-label="History pages">
-    <span class="page-info">
-      Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
-    </span>
-    {% if page_obj.has_previous %}
-      <a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>
-    {% else %}
-      <span class="btn btn-sm" aria-disabled="true" style="opacity:.5;pointer-events:none">← Previous</span>
-    {% endif %}
-    <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
-    {% if page_obj.has_next %}
-      <a class="btn btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
-    {% else %}
-      <span class="btn btn-sm" aria-disabled="true" style="opacity:.5;pointer-events:none">Next →</span>
-    {% endif %}
-  </nav>
-  {% endif %}
 </div>
+
+{% include "partials/pagination.html" with page_obj=page_obj querystring=querystring %}
 
 {% endblock %}

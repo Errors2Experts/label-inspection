@@ -1,5 +1,6 @@
 import logging
 
+from accounts.permissions import scope_by_owner
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -134,8 +135,7 @@ class InspectionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return (
-            Inspection.objects
-            .filter(inspector=self.request.user)
+            scope_by_owner(Inspection.objects.all(), self.request.user, "inspector")
             .select_related("product", "inspector")
             .prefetch_related("images", "ai_analyses")
         )
@@ -163,6 +163,12 @@ class InspectionViewSet(viewsets.ModelViewSet):
             )
 
             return Response(serializer.data)
+
+        if "image" not in request.FILES:
+            return Response(
+                {"detail": "Upload an image using the 'image' field."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         serializer = InspectionImageSerializer(
             data=request.data,
@@ -465,6 +471,11 @@ class InspectionViewSet(viewsets.ModelViewSet):
             analysis.status = "COMPLETED"
             analysis.error_message = ""
             analysis.processed_at = timezone.now()
+
+            # A re-run replaces the earlier analyses instead of piling up rows.
+            AIAnalysis.objects.filter(inspection=inspection).exclude(
+                pk=analysis.pk
+            ).delete()
 
             analysis.save(
                 update_fields=[

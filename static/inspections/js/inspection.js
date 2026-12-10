@@ -15,6 +15,7 @@
     const PRODUCTS_API_BASE = "/api/products/products/";
 
     const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+    const MAX_IMAGES = 4;
 
     const ALLOWED_IMAGE_TYPES = [
         "image/jpeg",
@@ -647,12 +648,21 @@
                     `${PRODUCTS_API_BASE}${productId}/`
                 );
             } catch (error) {
-                showMessage(
-                    `Unable to fetch product details: ${error.message}`,
-                    "error"
+                showError(
+                    `Unable to fetch product details: ${error.message}`
                 );
                 return;
             }
+        }
+
+        // Do not create a second inspection when the user comes back to Step 1.
+        if (state.inspectionId) {
+            showNotice(
+                `Inspection ${state.inspectionNumber} is already created. Continue with Step 2.`,
+                "info"
+            );
+            goToStep(2);
+            return;
         }
 
         state.busy = true;
@@ -663,9 +673,9 @@
         );
 
         try {
-            const payload = {
-                product: productId
-            };
+            const payload = imageOnly
+                ? { product: null, image_only: true }
+                : { product: productId };
 
             const result = await apiRequest(API_BASE, {
                 method: "POST",
@@ -734,6 +744,10 @@
                 return `${file.name} uses an unsupported image format.`;
             }
 
+            if (files.length > MAX_IMAGES) {
+                return `Select at most ${MAX_IMAGES} images per inspection.`;
+            }
+
             if (file.size > MAX_IMAGE_SIZE) {
                 return `${file.name} exceeds the 10 MB file-size limit.`;
             }
@@ -744,6 +758,114 @@
         }
 
         return null;
+    }
+
+    // -----------------------------------------------------
+    // LIVE CAMERA CAPTURE (Step 2)
+    // -----------------------------------------------------
+    const camera = { stream: null, facing: "environment", count: 0 };
+
+    function stopCamera() {
+        if (camera.stream) {
+            camera.stream.getTracks().forEach((track) => track.stop());
+            camera.stream = null;
+        }
+        const video = $("#cameraVideo");
+        if (video) video.srcObject = null;
+    }
+
+    async function startCamera() {
+        stopCamera();
+        const video = $("#cameraVideo");
+        camera.stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: { ideal: camera.facing },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+            },
+            audio: false,
+        });
+        video.srcObject = camera.stream;
+        await video.play().catch(() => {});
+
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            $("#switchCamera").hidden =
+                devices.filter((d) => d.kind === "videoinput").length < 2;
+        } catch (_) { /* optional */ }
+    }
+
+    async function openCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showError(
+                "Live camera needs a secure connection (HTTPS or localhost) and a supported browser. " +
+                "Use Choose Images instead."
+            );
+            return;
+        }
+        try {
+            await startCamera();
+            $("#cameraModal").hidden = false;
+        } catch (error) {
+            stopCamera();
+            const denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
+            const missing = error && (error.name === "NotFoundError" || error.name === "OverconstrainedError");
+            showError(
+                denied
+                    ? "Camera permission was denied. Allow camera access in the browser and try again."
+                    : missing
+                        ? "No camera was found on this device."
+                        : `Unable to start the camera: ${error.message}`
+            );
+        }
+    }
+
+    function closeCamera() {
+        stopCamera();
+        const modal = $("#cameraModal");
+        if (modal) modal.hidden = true;
+    }
+
+    function captureFromCamera() {
+        const video = $("#cameraVideo");
+        const canvas = $("#cameraCanvas");
+
+        if (!video.videoWidth) {
+            $("#cameraHint").textContent = "Camera is still starting. Try again in a moment.";
+            return;
+        }
+
+        const existing = [...elements.images.files];
+        if (existing.length >= MAX_IMAGES) {
+            // The page notice is hidden behind the dialog, so show it here.
+            $("#cameraHint").textContent =
+                `You can add at most ${MAX_IMAGES} images per inspection. Tap Done to continue.`;
+            return;
+        }
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                $("#cameraHint").textContent = "Could not capture the image. Please try again.";
+                return;
+            }
+            camera.count += 1;
+            const file = new File(
+                [blob],
+                `camera-capture-${Date.now()}-${camera.count}.jpg`,
+                { type: "image/jpeg" }
+            );
+            const transfer = new DataTransfer();
+            existing.forEach((f) => transfer.items.add(f));
+            transfer.items.add(file);
+            elements.images.files = transfer.files;
+            renderImagePreviews();
+            $("#cameraHint").textContent =
+                `${transfer.files.length} photo(s) ready. Capture more or tap Done.`;
+        }, "image/jpeg", 0.92);
     }
 
     function renderImagePreviews() {
@@ -849,7 +971,7 @@
                 // a future UI allows choosing individual image types.
                 formData.append(
                     "image_type",
-                    index === 0 ? "FRONT" : "OTHER"
+                    ["FRONT", "BACK", "SIDE"][index] || "OTHER"
                 );
 
                 const result = await apiRequest(
@@ -869,6 +991,8 @@
 
             elements.extractImageCount.textContent =
                 String(uploaded.length);
+
+            renderImageStatus();
 
             enableStep(3);
             goToStep(3);
@@ -911,6 +1035,53 @@
     // POST /api/inspections/inspections/{id}/ai_analysis/
     // -----------------------------------------------------
 
+    const IMAGE_STATUS_LABELS = {
+        COMPLETED: "Completed",
+        FAILED: "Failed",
+        PROCESSING: "Processing...",
+        PENDING: "Waiting",
+    };
+
+    // Per-image OCR status list on Step 3. `ocrResults` is optional.
+    function renderImageStatus(ocrResults = null, fallback = "Uploaded") {
+        const list = $("#imageStatusList");
+        if (!list) return;
+
+        const byImage = new Map();
+        (ocrResults || []).forEach((r) => byImage.set(Number(r.inspection_image), r));
+
+        list.replaceChildren();
+        state.uploadedImages.forEach((image, index) => {
+            const result = byImage.get(Number(image.id));
+            const li = document.createElement("li");
+            li.className = "image-status-item";
+
+            const name = document.createElement("span");
+            name.className = "image-status-name";
+            name.textContent = `Image ${index + 1}` +
+                (image.image_type ? ` (${image.image_type.toLowerCase()})` : "");
+
+            const badge = document.createElement("span");
+            const key = result ? result.status : "";
+            badge.className = `image-status-badge ${key === "FAILED" ? "failed" : key === "COMPLETED" ? "done" : ""}`;
+            badge.textContent = result
+                ? (IMAGE_STATUS_LABELS[key] || key)
+                : fallback;
+
+            li.append(name, badge);
+
+            if (result && result.status === "FAILED") {
+                const reason = document.createElement("small");
+                reason.className = "image-status-error";
+                reason.textContent =
+                    result.error_message || "OCR failed for this image.";
+                li.appendChild(reason);
+            }
+            list.appendChild(li);
+        });
+        list.hidden = state.uploadedImages.length === 0;
+    }
+
     function setProcessingStatus(element, message) {
         if (element) {
             element.textContent = message;
@@ -941,6 +1112,7 @@
         state.extractionCompleted = false;
 
         elements.openVerification.disabled = true;
+        $$('[data-panel="3"] [data-previous]').forEach((b) => { b.disabled = true; });
 
         setButtonLoading(
             elements.runExtraction,
@@ -950,6 +1122,7 @@
 
         setProcessingStatus(elements.ocrStatus, "Processing...");
         setProcessingStatus(elements.aiStatus, "Waiting for OCR");
+        renderImageStatus(null, "Processing...");
 
         try {
             // FIRST: OCR
@@ -973,12 +1146,17 @@
                 stage: "OCR",
                 ...ocrResult
             });
+            renderImageStatus(ocrResult.results || []);
 
             const successfulOCR = Number(ocrResult.succeeded || 0);
 
             if (!successfulOCR) {
+                const reasons = (ocrResult.results || [])
+                    .map((r) => r.error_message)
+                    .filter(Boolean);
                 throw new Error(
-                    "OCR did not succeed for any image. Check the uploaded images before retrying."
+                    "OCR did not succeed for any image. Check the uploaded images before retrying." +
+                    (reasons.length ? ` (${[...new Set(reasons)].join("; ")})` : "")
                 );
             }
 
@@ -1053,6 +1231,7 @@
             showError(error.message);
 
         } finally {
+            $$('[data-panel="3"] [data-previous]').forEach((b) => { b.disabled = false; });
             state.busy = false;
             setButtonLoading(elements.runExtraction, false);
         }
@@ -1799,6 +1978,12 @@
                 // Extract the numeric amount from label text.
                 const cleanedValue = value.replace(/,/g, "");
 
+                if (/^\s*[-\u2212]/.test(cleanedValue)) {
+                    showError("Enter a valid non-negative MRP.");
+                    input.focus();
+                    return;
+                }
+
                 const match = cleanedValue.match(/\d+(\.\d+)?/);
 
                 const amount = match ? Number(match[0]) : NaN;
@@ -2135,6 +2320,28 @@
             "click",
             createInspection
         );
+
+        // Keyboard access for the Choose Images label
+        $("#chooseImagesLabel")?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                elements.images.click();
+            }
+        });
+
+        // Live camera
+        $("#openCamera")?.addEventListener("click", openCamera);
+        $("#closeCamera")?.addEventListener("click", closeCamera);
+        $("#doneCamera")?.addEventListener("click", closeCamera);
+        $("#captureImage")?.addEventListener("click", captureFromCamera);
+        $("#switchCamera")?.addEventListener("click", async () => {
+            camera.facing = camera.facing === "environment" ? "user" : "environment";
+            try { await startCamera(); } catch (error) { showError(`Unable to switch camera: ${error.message}`); }
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !$("#cameraModal").hidden) closeCamera();
+        });
+        window.addEventListener("pagehide", stopCamera);
 
         // Image selection and preview
         elements.images.addEventListener(

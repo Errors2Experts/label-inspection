@@ -1,0 +1,6 @@
+{# usage: {% include "partials/outcome_badge.html" with outcome=result.overall_status %} #}
+{% if outcome == "compliant" %}<span class="badge success">Compliant</span>
+{% elif outcome == "non_compliant" %}<span class="badge danger">Non-compliant</span>
+{% elif outcome == "requires_verification" %}<span class="badge warning">Requires verification</span>
+{% elif outcome == "not_applicable" %}<span class="badge default">Not applicable</span>
+{% else %}<span class="badge default">Not evaluated</span>{% endif %}

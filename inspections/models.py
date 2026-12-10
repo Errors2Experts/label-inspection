@@ -229,6 +229,8 @@ class VerifiedInspectionData(models.Model):
     barcode_type =models.CharField(max_length=50, blank=True, null=True)
     best_before = models.CharField(max_length=100, blank=True)
     expiry_date = models.CharField(max_length=100, blank=True)
+    batch_number = models.CharField(max_length=100, blank=True, help_text="Batch / lot / code number printed on the pack.")
+    storage_instructions = models.TextField(blank=True, help_text="Storage instructions printed on the pack.")
     ingredients = models.TextField(blank=True)
     nutrition_information = models.JSONField(
         default=dict,
